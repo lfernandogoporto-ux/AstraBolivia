@@ -1,8 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-
-const PUBLICAS = ["/entrar", "/auth"];
-const esPublica = (ruta: string) => ruta === "/" || PUBLICAS.some((p) => ruta === p || ruta.startsWith(`${p}/`));
+import { esPublica } from "@/lib/rutas";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
