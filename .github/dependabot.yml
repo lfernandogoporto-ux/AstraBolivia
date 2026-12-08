@@ -1,0 +1,12 @@
+# Avisa cada semana si hay actualizaciones de seguridad en las dependencias.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
