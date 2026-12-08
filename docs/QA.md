@@ -73,6 +73,20 @@ Notas:
 | Plano de cuartos: se elige con el dedo, con el mouse y con teclado (botones) | Pasa |
 | `npm audit`, lint, typecheck y build | Pasa, 0 vulnerabilidades |
 
+## Pruebas automáticas AAA (`npm test`)
+
+37 pruebas, todas en formato Arrange / Act / Assert. Corren solas en GitHub con cada cambio.
+
+| Archivo | Qué prueba | Pruebas |
+|---|---|:-:|
+| `pruebas/rutas.test.ts` | Qué páginas se ven sin sesión y que el regreso no salte a otro sitio | 17 |
+| `pruebas/proxy.test.ts` | Sin sesión a `/inicio` manda a `/entrar`; las públicas pasan; con sesión pasa | 6 |
+| `pruebas/callback.test.ts` | Vuelta de Google y de los links del correo, código vencido, sin código | 4 |
+| `pruebas/FormEntrar.test.tsx` | Google, correo y contraseña, contraseña mala, olvidé mi contraseña, link vencido | 5 |
+| `pruebas/PlanoInteractivo.test.tsx` | Cuarto inicial, 9 botones, cambiar con mouse y con teclado, cuarto vacío | 5 |
+
+Para saber si las pruebas detectan errores de verdad, se rompió a propósito la regla de páginas públicas: fallaron 2 pruebas, como tenía que ser. Después se devolvió la regla a como estaba.
+
 ## Lo que falta probar cuando existan las pantallas
 
 - Inicio de sesión real con Google y con correo (falta prender Google en Supabase).

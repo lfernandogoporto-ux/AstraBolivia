@@ -20,6 +20,14 @@ Sistema de inventario de ASTRA Bolivia: qué hay, dónde está y quién lo tiene
 
 Administrador, Directivo, Staff (con cuartos a cargo), Mentor, Tablet del cuarto y Solo consulta. El rol vive en la tabla `personas`, nunca en datos que el usuario pueda editar.
 
+## Pruebas
+
+Todas siguen el formato AAA: **Arrange** (preparar), **Act** (hacer la acción) y **Assert** (comprobar).
+
+- `npm test`: pruebas de la app (Vitest + Testing Library) en `pruebas/`. Cubren quién pasa a cada página, la vuelta de Google, el formulario de entrada y el plano de cuartos.
+- `npm run test:ver`: las mismas pruebas, pero se repiten solas cada vez que guardas un archivo.
+- `supabase/pruebas/qa_roles.sql`: permisos de cada rol en la base. Pégalo en el SQL Editor de Supabase; no deja nada guardado. El resultado está en `docs/QA.md`.
+
 ## Seguridad
 
 - Cada tabla tiene RLS. Quien no tiene ficha en `personas` no ve nada, aunque logre crear una cuenta.

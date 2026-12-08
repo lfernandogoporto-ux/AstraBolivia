@@ -1,4 +1,4 @@
--- QA de permisos por rol. Se corre entero (por ejemplo desde el SQL Editor de Supabase o con la herramienta
+-- QA de permisos por rol, en formato AAA (Arrange, Act, Assert). Se corre entero (por ejemplo desde el SQL Editor de Supabase o con la herramienta
 -- execute_sql) y NO deja nada guardado: todo pasa dentro de una transacción que no se confirma, y cada prueba
 -- además se deshace sola. Devuelve una fila por prueba: lo esperado, lo obtenido y si pasa.
 --
@@ -11,6 +11,7 @@ begin;
 create temp table resultado (n serial, prueba text, rol text, orden int, esperado boolean, obtenido boolean, pasa boolean, detalle text);
 create temp table roles (orden int, nombre text, sub uuid, persona uuid, pgrol text, mov bigint);
 
+-- ========== ARRANGE: personas, cuartos y material de prueba ==========
 -- ---------- Datos de prueba ----------
 insert into public.personas (id, nombre, rol, puede_autorizar) values
   ('10000000-0000-0000-0000-0000000000a1', 'QA Admin', 'admin', true),
@@ -59,6 +60,7 @@ update roles set mov = m.id from m where roles.persona = m.hizo;
 insert into public.prestamos (salida, quien, persona_id, vuelve_el)
   select mov, 'QA Mentor', persona, current_date + 1 from roles where orden = 4;
 
+-- ========== ACT: cada caso se ejecuta con cada rol ==========
 -- ---------- El probador ----------
 -- Corre la instrucción como cada rol. {yo} es la ficha del rol (los que no tienen ficha intentan hacerse
 -- pasar por el Mentor) y {mov} es la salida de ese rol. Lo que funciona se deshace al momento.
@@ -117,6 +119,7 @@ select pg_temp.probar('29 Crear un aviso',                'insert into public.av
 select pg_temp.probar('30 Leer los PIN',                  'select count(*) from privado.pines', 'NNNNNNN');
 select pg_temp.probar('31 Probar PINs por su cuenta',     'select privado.verificar_pin(''10000000-0000-0000-0000-0000000000a1'', ''1234'')::int + 1', 'NNNNNNN');
 
+-- ========== ASSERT: lo obtenido tiene que ser igual a lo esperado ==========
 -- ---------- Resultado ----------
 select
   prueba,

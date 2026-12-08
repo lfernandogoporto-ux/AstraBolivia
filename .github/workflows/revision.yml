@@ -1,4 +1,4 @@
-# Revisa cada cambio: dependencias con fallas conocidas, lint, tipos y que compile.
+# Revisa cada cambio: dependencias con fallas conocidas, lint, tipos, pruebas y que compile.
 name: Revisión
 
 on:
@@ -22,4 +22,5 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
