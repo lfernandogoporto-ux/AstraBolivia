@@ -6,7 +6,6 @@ const falso = vi.hoisted(() => ({
   params: new URLSearchParams(),
   replace: vi.fn(),
   refresh: vi.fn(),
-  signInWithOAuth: vi.fn(),
   signInWithPassword: vi.fn(),
   resetPasswordForEmail: vi.fn(),
 }));
@@ -20,7 +19,6 @@ vi.mock("@/lib/supabase/client", () => ({
   supabaseListo: true,
   createClient: () => ({
     auth: {
-      signInWithOAuth: falso.signInWithOAuth,
       signInWithPassword: falso.signInWithPassword,
       resetPasswordForEmail: falso.resetPasswordForEmail,
     },
@@ -34,31 +32,26 @@ describe("formulario de entrada", () => {
     falso.params = new URLSearchParams();
     falso.replace.mockReset();
     falso.refresh.mockReset();
-    falso.signInWithOAuth.mockReset().mockResolvedValue({ error: null });
     falso.signInWithPassword.mockReset().mockResolvedValue({ error: null });
     falso.resetPasswordForEmail.mockReset().mockResolvedValue({ error: null });
   });
 
-  it("Entrar con Google vuelve a este sitio y luego a /inicio", async () => {
-    // Arrange
-    const usuario = userEvent.setup();
-    render(<FormEntrar />);
+  it("abre directo en correo y contraseña, sin Google", () => {
+    // Arrange: sin parámetros en la dirección
 
     // Act
-    await usuario.click(screen.getByRole("button", { name: /Entrar con Google/ }));
+    render(<FormEntrar />);
 
     // Assert
-    expect(falso.signInWithOAuth).toHaveBeenCalledWith({
-      provider: "google",
-      options: { redirectTo: "http://localhost:3000/auth/callback?siguiente=/inicio" },
-    });
+    expect(screen.getByLabelText("Correo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Contraseña")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Google/ })).not.toBeInTheDocument();
   });
 
   it("con correo y contraseña correctos entra a /inicio", async () => {
     // Arrange
     const usuario = userEvent.setup();
     render(<FormEntrar />);
-    await usuario.click(screen.getByRole("button", { name: /correo y contraseña/ }));
     await usuario.type(screen.getByLabelText("Correo"), "  Ana@Astra.BO ");
     await usuario.type(screen.getByLabelText("Contraseña"), "clave-de-prueba");
 
@@ -75,7 +68,6 @@ describe("formulario de entrada", () => {
     falso.signInWithPassword.mockResolvedValue({ error: new Error("Invalid login credentials") });
     const usuario = userEvent.setup();
     render(<FormEntrar />);
-    await usuario.click(screen.getByRole("button", { name: /correo y contraseña/ }));
     await usuario.type(screen.getByLabelText("Correo"), "ana@astra.bo");
     await usuario.type(screen.getByLabelText("Contraseña"), "mala");
 
@@ -91,7 +83,6 @@ describe("formulario de entrada", () => {
     // Arrange
     const usuario = userEvent.setup();
     render(<FormEntrar />);
-    await usuario.click(screen.getByRole("button", { name: /correo y contraseña/ }));
     await usuario.click(screen.getByRole("button", { name: "Olvidé mi contraseña" }));
     await usuario.type(screen.getByLabelText("Correo"), "Ana@astra.bo");
 

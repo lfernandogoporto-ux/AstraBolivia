@@ -10,8 +10,8 @@ Sistema de inventario de ASTRA Bolivia: qué hay, dónde está y quién lo tiene
 
 ## Qué hay
 
-- `src/app/entrar`: pantalla de entrada (Google, o correo y contraseña; solo para personas invitadas).
-- `src/app/auth/callback`: vuelta de Google y de los links del correo.
+- `src/app/entrar`: pantalla de entrada (correo y contraseña; solo para personas invitadas).
+- `src/app/auth/callback`: vuelta de los links del correo (invitación y nueva contraseña).
 - `src/proxy.ts` y `src/lib/supabase`: sesión con cookies, como lo indica Supabase para Next.js.
 - `supabase/migrations`: la base de datos (tablas como en el Sheet, roles y permisos con RLS). Ya está aplicada en el proyecto `astra-inventario` de Supabase (São Paulo).
 - `DISENO.md`: colores, letras y reglas de diseño.
@@ -24,7 +24,7 @@ Administrador, Directivo, Staff (con cuartos a cargo), Mentor, Tablet del cuarto
 
 Todas siguen el formato AAA: **Arrange** (preparar), **Act** (hacer la acción) y **Assert** (comprobar).
 
-- `npm test`: pruebas de la app (Vitest + Testing Library) en `pruebas/`. Cubren quién pasa a cada página, la vuelta de Google, el formulario de entrada y el plano de cuartos.
+- `npm test`: pruebas de la app (Vitest + Testing Library) en `pruebas/`. Cubren quién pasa a cada página, la vuelta de los links del correo, el formulario de entrada y el plano de cuartos.
 - `npm run test:ver`: las mismas pruebas, pero se repiten solas cada vez que guardas un archivo.
 - `supabase/pruebas/qa_roles.sql`: permisos de cada rol en la base. Pégalo en el SQL Editor de Supabase; no deja nada guardado. El resultado está en `docs/QA.md`.
 
