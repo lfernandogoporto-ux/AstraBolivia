@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, supabaseListo } from "@/lib/supabase/client";
 
-type Modo = "inicio" | "correo" | "olvide" | "enviado";
+// Por ahora se entra solo con correo y contraseña. Google se puede sumar después sin tocar la base.
+type Modo = "correo" | "olvide" | "enviado";
 
 export function FormEntrar() {
   const errorLink = useSearchParams().get("error") === "link";
-  const [modo, setModo] = useState<Modo>("inicio");
+  const [modo, setModo] = useState<Modo>("correo");
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [error, setError] = useState(errorLink ? "El link ya venció o se usó. Pide uno nuevo." : "");
@@ -16,19 +17,6 @@ export function FormEntrar() {
 
   const router = useRouter();
   const sinConexion = !supabaseListo;
-
-  async function conGoogle() {
-    if (sinConexion) return;
-    setCargando(true);
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback?siguiente=/inicio` },
-    });
-    if (error) {
-      setError("No se pudo abrir Google. Intenta de nuevo.");
-      setCargando(false);
-    }
-  }
 
   async function conCorreo(e: React.FormEvent) {
     e.preventDefault();
@@ -68,16 +56,6 @@ export function FormEntrar() {
         </p>
       )}
 
-      {modo === "inicio" && (
-        <div className="acciones">
-          <button type="button" className="btn google" onClick={conGoogle} disabled={cargando || sinConexion}>
-            <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.8 6.5-9.5 6.5-16.2Z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.2 15.5 46 24 46Z"/><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.7-.7-4.3s.3-3 .7-4.3v-5.7H4.5A22 22 0 0 0 2 24c0 3.5.8 6.9 2.5 9.9l7.3-5.6Z"/><path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 0 0 4.5 14l7.3 5.7c1.7-5.1 6.5-8.9 12.2-8.9Z"/></svg>
-            Entrar con Google
-          </button>
-          <button type="button" className="btn" onClick={() => setModo("correo")}>Entrar con correo y contraseña</button>
-        </div>
-      )}
-
       {modo === "correo" && (
         <form className="acciones" onSubmit={conCorreo}>
           <label className="campo">
@@ -91,7 +69,6 @@ export function FormEntrar() {
           <button type="submit" className="btn principal" disabled={cargando || sinConexion}>{cargando ? "Entrando…" : "Entrar"}</button>
           <div className="enlaces">
             <button type="button" className="enlace" onClick={() => setModo("olvide")}>Olvidé mi contraseña</button>
-            <button type="button" className="enlace" onClick={() => setModo("inicio")}>Volver</button>
           </div>
         </form>
       )}

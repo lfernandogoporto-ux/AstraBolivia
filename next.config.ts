@@ -10,7 +10,7 @@ const politica = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${esDesarrollo ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${supabase} https://lh3.googleusercontent.com`,
+  `img-src 'self' data: blob: ${supabase}`,
   "font-src 'self'",
   `connect-src 'self' ${supabase} ${supabaseWs}`,
   "object-src 'none'",

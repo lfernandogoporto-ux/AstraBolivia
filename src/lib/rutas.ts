@@ -2,7 +2,7 @@
 
 const PUBLICAS = ["/entrar", "/auth"];
 
-/** Páginas que se ven sin sesión: la portada, la entrada y la vuelta de Google o del correo. */
+/** Páginas que se ven sin sesión: la portada, la entrada y la vuelta de los links del correo. */
 export const esPublica = (ruta: string) =>
   ruta === "/" || PUBLICAS.some((p) => ruta === p || ruta.startsWith(`${p}/`));
 

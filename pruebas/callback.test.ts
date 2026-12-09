@@ -18,7 +18,7 @@ const { GET } = await import("@/app/auth/callback/route");
 
 const volver = (consulta: string) => GET(new Request(`http://localhost:3000/auth/callback${consulta}`));
 
-describe("vuelta de Google y de los links del correo", () => {
+describe("vuelta de los links del correo", () => {
   beforeEach(() => {
     supa.falla = false;
     supa.codigos = [];

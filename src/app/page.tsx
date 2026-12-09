@@ -291,7 +291,7 @@ export default function Presentacion() {
           <div className="lp-cab">
             <h2 id="lp-trip-t">Cada quien con su insignia.</h2>
             <p>
-              Nadie entra sin invitación. El Admin invita a tu correo personal y tú eliges cómo entrar: con Google o con
+              Nadie entra sin invitación. El Admin invita a tu correo personal y tú creas tu
               contraseña.
             </p>
           </div>
