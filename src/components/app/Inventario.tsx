@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useDatos, type EstadoStock } from "@/lib/datos";
+import { csv, descargar, fechaCorta, hace, plano, plural } from "@/lib/util";
+import type { Producto, TipoBien } from "@/lib/tipos";
+import { Icono } from "./iconos";
+import { IconoProducto } from "./iconos";
+import { Chips, Hoja, Insignia, Vacio } from "./ui";
+import { useOperar } from "./Operar";
+import { FormProducto } from "./FormProducto";
+
+const TIPOS: Record<TipoBien, string> = { consumible: "Se gasta", reutilizable: "Se reutiliza", activo: "Equipo con código" };
+const AYUDA_TIPO: Record<TipoBien, string> = { consumible: "Se acaba al usarlo: pegamento, papel, tornillos", reutilizable: "Se usa y vuelve: tijeras, reglas, cables", activo: "Equipo caro con su propio código: impresoras, telescopios" };
+
+export function Inventario() {
+  const { api } = useDatos();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const operar = useOperar();
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
+  const [estado, setEstado] = useState<"" | EstadoStock>("");
+  const [tipo, setTipo] = useState<"" | TipoBien>("");
+  const [rama, setRama] = useState("");
+  const [nuevo, setNuevo] = useState(false);
+  const [editar, setEditar] = useState<Producto | null>(null);
+  const abierto = sp.get("p");
+  const esStaff = api.puede("admin", "directivo", "staff");
+
+  useEffect(() => { if (sp.get("accion") === "sacar") document.getElementById("buscar-inv")?.focus(); }, [sp]);
+
+  const cats = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of api.subcategorias) m.set(s.categoria, s.categoria);
+    return [...m.keys()].sort();
+  }, [api.subcategorias]);
+
+  const lista = useMemo(() => {
+    const t = plano(q.trim()).split(/\s+/).filter(Boolean);
+    return api.productos.filter((p) => {
+      if (!p.activo) return false;
+      if (cat && api.subcategorias.find((x) => x.codigo === p.subcategoria)?.categoria !== cat) return false;
+      if (tipo && p.tipo_bien !== tipo) return false;
+      if (rama && p.rama !== rama) return false;
+      if (estado && api.estado(p) !== estado) return false;
+      if (!t.length) return true;
+      const j = plano(`${p.nombre} ${p.codigo} ${p.especificacion ?? ""}`);
+      return t.every((x) => j.includes(x));
+    });
+  }, [api, q, cat, tipo, rama, estado]);
+
+  const contar = (f: (p: Producto) => boolean) => api.productos.filter((p) => p.activo && f(p)).length;
+  const sel = abierto ? api.producto.get(abierto) : undefined;
+  const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
+
+  const exportar = () => descargar("inventario-astra.csv", csv([
+    ["Código", "Producto", "Especificación", "Categoría", "Tipo", "En casa", "Afuera", "Mínimo", "Unidad", "Estado", "Dónde"],
+    ...lista.map((p) => [p.codigo, p.nombre, p.especificacion, nombreSub(p.subcategoria), TIPOS[p.tipo_bien], api.enCasa(p), api.fuera(p), p.stock_minimo, p.unidad, api.estado(p),
+      p.tipo_bien === "activo" ? (api.activosDeProducto.get(p.codigo) ?? []).map((a) => api.lugarTexto(a.mueble_id)).join(" | ") : (api.stockDeProducto.get(p.codigo) ?? []).map((s) => api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)).join(" | ")]),
+  ]));
+
+  return (
+    <div className="pagina">
+      <div className="barra-filtros">
+        <div className="campo-buscar"><Icono n="buscar" s={18} /><input id="buscar-inv" type="search" placeholder="Buscar por nombre, código o descripción" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar en el inventario" /></div>
+        <div className="fila junto">
+          <button className="btn sec" onClick={exportar}><Icono n="descargar" s={18} />Excel</button>
+          {esStaff && <Link className="btn sec" href="/ajustes#importar"><Icono n="descargar" s={18} />Importar</Link>}
+          {esStaff && <button className="btn" onClick={() => setNuevo(true)}><Icono n="mas" s={18} />Nuevo</button>}
+        </div>
+      </div>
+
+      <div className="filtros">
+        <Chips rotulo="Cuánto queda" valor={estado} onCambio={(v) => setEstado(estado === v ? "" : v)} opciones={[
+          { v: "agotado", l: "Agotado", ayuda: "No queda ninguno", n: contar((p) => api.estado(p) === "agotado"), tono: "alerta" }, { v: "bajo", l: "Poco", ayuda: "Queda menos del mínimo que definiste", n: contar((p) => api.estado(p) === "bajo") }, { v: "ok", l: "Bien", ayuda: "Hay suficiente", n: contar((p) => api.estado(p) === "ok") }]} />
+        <Chips rotulo="Qué clase de cosa es" valor={tipo} onCambio={(v) => setTipo(tipo === v ? "" : v)} opciones={(Object.keys(TIPOS) as TipoBien[]).map((k) => ({ v: k, l: TIPOS[k], ayuda: AYUDA_TIPO[k] }))} />
+        <Chips rotulo="De qué área" valor={rama} onCambio={(v) => setRama(rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} />
+        <div className="chips-fila"><span className="rotulo">Categoría</span><select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoría" className="filtro-cat">
+          <option value="">Todas las categorías</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select></div>
+      </div>
+
+      <section className="tarjeta sin-relleno">
+        {lista.length === 0 ? <Vacio icono="buscar" titulo="No hay nada con ese filtro" texto="Quita algún filtro o cambia lo que buscas." /> : (
+          <div className="tabla-envoltura">
+            <table className="tabla tabla-inv">
+              <thead><tr><th>Producto</th><th>Dónde</th><th className="num-col">Hay</th><th>Estado</th><th /></tr></thead>
+              <tbody>
+                {lista.map((p) => {
+                  const est = api.estado(p), filas = api.stockDeProducto.get(p.codigo) ?? [], act = api.activosDeProducto.get(p.codigo) ?? [];
+                  const donde = p.tipo_bien === "activo" ? (act[0] ? api.lugarTexto(act[0].mueble_id) : "—") : filas[0] ? api.lugarTexto(filas[0].mueble_id, filas[0].lado, filas[0].nivel, filas[0].posicion, filas[0].caja_id) : "Sin lugar";
+                  const mas = (p.tipo_bien === "activo" ? act.length : filas.length) - 1;
+                  return (
+                    <tr key={p.codigo} onClick={() => router.push(`/inventario?p=${encodeURIComponent(p.codigo)}`)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") router.push(`/inventario?p=${encodeURIComponent(p.codigo)}`); }} className="fila-click">
+                      <td><div className="fila junto" style={{ flexWrap: "nowrap" }}><IconoProducto p={p} tam={40} /><div style={{ minWidth: 0 }}><div className="t-fuerte">{p.nombre}</div><div className="sub">{p.codigo}{p.especificacion ? ` · ${p.especificacion}` : ""}</div></div></div></td>
+                      <td className="sub col-donde">{donde}{mas > 0 && <b> +{mas}</b>}</td>
+                      <td className="num-col"><span className="cifra">{api.enCasa(p)}</span>{api.fuera(p) > 0 && <small className="sub"> +{api.fuera(p)} afuera</small>}</td>
+                      <td>{est === "agotado" ? <Insignia tono="alerta">Agotado</Insignia> : est === "bajo" ? <Insignia tono="aviso">Poco</Insignia> : <Insignia tono="ok">Bien</Insignia>}</td>
+                      <td className="der-col"><Icono n="der" s={18} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
+      </section>
+
+      {sel && (
+        <Hoja abierta onCerrar={() => router.push("/inventario")} titulo={sel.nombre} sub={`${sel.codigo} · ${nombreSub(sel.subcategoria)}`} ancha
+          pie={api.puede("admin", "directivo", "staff", "mentor") ? <>
+            {sel.tipo_bien === "activo" ? <button className="btn" onClick={() => operar({ tipo: "prestar", producto: sel.codigo })}>Prestar</button> : <>
+              <button className="btn" onClick={() => operar({ tipo: sel.tipo_bien === "reutilizable" ? "prestar" : "sacar", producto: sel.codigo })}>{sel.tipo_bien === "reutilizable" ? "Prestar" : "Sacar"}</button>
+              {esStaff && <button className="btn sec" onClick={() => operar({ tipo: "reponer", producto: sel.codigo })}>Reponer</button>}</>}
+          </> : undefined}>
+          <Detalle p={sel} onEditar={() => setEditar(sel)} />
+        </Hoja>
+      )}
+      {nuevo && <FormProducto onCerrar={() => setNuevo(false)} />}
+      {editar && <FormProducto producto={editar} onCerrar={() => setEditar(null)} />}
+    </div>
+  );
+}
+
+function Detalle({ p, onEditar }: { p: Producto; onEditar: () => void }) {
+  const { api } = useDatos();
+  const operar = useOperar();
+  const esStaff = api.puede("admin", "directivo", "staff");
+  const filas = (api.stockDeProducto.get(p.codigo) ?? []).slice().sort((a, b) => b.cantidad - a.cantidad);
+  const act = api.activosDeProducto.get(p.codigo) ?? [];
+  const costo = api.costos.find((c) => c.producto === p.codigo);
+  const hist = api.movimientos.filter((m) => {
+    if (m.activo) return api.activo.get(m.activo)?.producto === p.codigo;
+    return m.stock_id ? api.stockPorId.get(m.stock_id)?.producto === p.codigo : false;
+  }).slice(0, 8);
+  const prestados = api.abiertos.filter((v) => v.producto?.codigo === p.codigo);
+  const est = api.estado(p);
+  return (
+    <>
+      <div className="detalle-cab">
+        <IconoProducto p={p} tam={84} />
+        <div className="detalle-num"><span className="cifra grande-n">{api.enCasa(p)}</span><small>{p.unidad} en casa{api.fuera(p) > 0 ? ` · ${api.fuera(p)} afuera` : ""}</small>
+          {p.stock_minimo > 0 && <small>Mínimo {p.stock_minimo}</small>}</div>
+        <div>{est === "agotado" ? <Insignia tono="alerta" icono="alerta">Agotado</Insignia> : est === "bajo" ? <Insignia tono="aviso" icono="alerta">Poco</Insignia> : <Insignia tono="ok" icono="check">Bien</Insignia>}</div>
+      </div>
+      {p.especificacion && <p style={{ margin: 0 }}>{p.especificacion}</p>}
+      <div className="datos-fila"><span>Tipo</span><b>{TIPOS[p.tipo_bien]}</b></div>
+      {p.rama && <div className="datos-fila"><span>Área</span><b>{api.rama.get(p.rama)?.nombre ?? p.rama}</b></div>}
+      {costo?.costo_referencia != null && api.puede("admin", "directivo") && <div className="datos-fila"><span>Costo de referencia</span><b>Bs {Number(costo.costo_referencia).toFixed(2)}</b></div>}
+
+      <section>
+        <h3 className="sec-t">{p.tipo_bien === "activo" ? "Unidades" : "Dónde está"}</h3>
+        {p.tipo_bien === "activo" ? (
+          <div className="lista">{act.map((a) => { const pr = api.prestadoActivo.get(a.codigo); return (
+            <div key={a.codigo} className="fila-item" style={{ cursor: "default" }}>
+              <span className="cod">{a.codigo}</span><div><span className="t">{pr ? `Lo tiene ${pr.prestamo.quien}` : api.lugarTexto(a.mueble_id)}</span><span className="s">{a.estado}{a.notas ? ` · ${a.notas}` : ""}</span></div>
+              {pr ? (pr.atrasado ? <Insignia tono="alerta">Atrasado</Insignia> : <Insignia tono="info">Prestado</Insignia>) : <Insignia tono="ok">Aquí</Insignia>}
+            </div>); })}</div>
+        ) : filas.length === 0 ? <p className="sub">No tiene lugar en el plano todavía.</p> : (
+          <div className="lista">{filas.map((s) => (
+            <div key={s.id} className="fila-item" style={{ cursor: "default" }}>
+              <Icono n="pin" s={18} /><div><span className="t">{api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)}</span><span className="s">{s.verificado_en ? `Contado ${hace(s.verificado_en)}` : "Nunca contado"}</span></div>
+              <div className="fila junto"><b className="cifra">{s.cantidad}</b>{esStaff && <button className="btn chico sec" onClick={() => operar({ tipo: "contar", stockId: s.id })}>Contar</button>}</div>
+            </div>))}
+          </div>
+        )}
+      </section>
+
+      {prestados.length > 0 && (
+        <section><h3 className="sec-t">Prestado ahora</h3>
+          <div className="lista">{prestados.map((v) => (
+            <div key={v.prestamo.id} className="fila-item" style={{ cursor: "default" }}><Icono n="usuario" s={18} /><div><span className="t">{v.prestamo.quien}{v.cantidad > 1 ? ` · ${v.cantidad}` : ""}</span><span className="s">Vuelve el {fechaCorta(v.prestamo.vuelve_el)}</span></div>
+              {api.puede("admin", "directivo", "staff", "mentor") && <button className="btn chico" onClick={() => operar({ tipo: "devolver", prestamo: v.prestamo.id })}>Devolver</button>}</div>))}</div>
+        </section>
+      )}
+
+      {hist.length > 0 && (
+        <section><h3 className="sec-t">Historia</h3>
+          <ul className="historia">{hist.map((m) => (<li key={m.id}><span className={`mov-ico ${m.tipo}`} /><span><b>{m.tipo === "entrada" ? "Entraron" : m.tipo === "salida" ? "Salieron" : m.tipo === "prestamo" ? "Préstamo" : m.tipo === "devolucion" ? "Devolución" : m.tipo === "baja" ? "Baja" : "Ajuste"}</b> {m.cantidad > 1 ? `${m.cantidad} · ` : ""}{api.persona.get(m.hizo)?.nombre}{m.para ? ` → ${m.para}` : ""}</span><small>{hace(m.creado_en)}</small></li>))}</ul>
+        </section>
+      )}
+
+      {esStaff && (
+        <div className="fila">
+          <button className="btn sec chico" onClick={onEditar}><Icono n="editar" s={16} />Editar ficha</button>
+          {p.tipo_bien !== "activo" && filas.some((s) => s.cantidad > 0) && <button className="btn sec chico" onClick={() => operar({ tipo: "baja", producto: p.codigo })}><Icono n="basura" s={16} />Dar de baja</button>}
+          <Link className="btn sec chico" href={`/etiquetas?p=${encodeURIComponent(p.codigo)}`}><Icono n="etiquetas" s={16} />Etiqueta QR</Link>
+        </div>
+      )}
+    </>
+  );
+}

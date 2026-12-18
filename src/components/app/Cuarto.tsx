@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useDatos } from "@/lib/datos";
+import { actualizar } from "@/lib/acciones";
+import { anguloSilla, geoDe, puntosCuarto } from "@/lib/plano";
+import { GUARDA, TIPOS_MUEBLE, type Caja, type Mueble } from "@/lib/tipos";
+import { plural } from "@/lib/util";
+import { Icono } from "./iconos";
+import { CajaIso, IconoProducto } from "./iconos";
+import { Avatar, Chips, Hoja, Insignia, useAviso, Vacio } from "./ui";
+import { MuebleHoja } from "./MuebleHoja";
+import { FormMueble } from "./FormMueble";
+import { Vista3D } from "./Vista3D";
+
+export function Cuarto({ letra }: { letra: string }) {
+  const { api } = useDatos();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const geo = geoDe(letra);
+  const amb = api.ambiente.get(letra);
+  const [diseno, setDiseno] = useState(false);
+  const [tres, setTres] = useState(true);
+  const [nuevo, setNuevo] = useState(false);
+  const muebles = useMemo(() => api.muebles.filter((m) => m.ambiente === letra), [api.muebles, letra]);
+  const selId = sp.get("m");
+  const sel = selId ? api.mueble.get(selId) : undefined;
+  const puedeEditar = api.cuidaCuarto(letra);
+  const ar = geo?.ar ?? 1.4;
+  const resp = api.cuartos.filter((c) => c.ambiente === letra).map((c) => ({ p: api.persona.get(c.persona_id), cargo: c.cargo })).filter((x) => x.p);
+
+  useEffect(() => { if (sp.get("c") && !selId) { const c = api.caja.get(sp.get("c")!); if (c) router.replace(`/plano/${letra}?m=${c.mueble_id}&c=${c.id}`); } }, [sp, selId, api, letra, router]);
+
+  if (!amb) return <div className="pagina"><Vacio icono="plano" titulo="Ese cuarto no existe"><Link className="btn" href="/plano">Volver al plano</Link></Vacio></div>;
+  const abrir = (m: Mueble) => { router.replace(`/plano/${letra}?m=${m.id}`, { scroll: false }); };
+  const mesas = muebles.filter((m) => m.tipo === "mesa");
+
+  return (
+    <div className="pagina">
+      <div className="cuarto-cab">
+        <Link href="/plano" className="btn-icono" aria-label="Volver al plano"><Icono n="izq" /></Link>
+        <div style={{ flex: 1 }}><h2 style={{ fontSize: 26 }}><span className="cuarto-ficha chica">{letra}</span> {amb.nombre}</h2>
+          <div className="fila junto sub">{resp.length ? resp.map((r) => <span key={r.p!.id} className="fila junto" style={{ gap: 6 }}><Avatar nombre={r.p!.nombre} tam={22} />{r.p!.nombre.split(" ")[0]}{r.cargo === "suplente" ? " (suplente)" : ""}</span>) : "Sin responsable"}</div>
+        </div>
+        <div className="seg-mini" role="group" aria-label="Cómo ver el cuarto"><button type="button" aria-pressed={tres && !diseno} className={tres && !diseno ? "on" : ""} onClick={() => setTres(true)} disabled={diseno}>3D</button><button type="button" aria-pressed={!tres || diseno} className={!tres || diseno ? "on" : ""} onClick={() => setTres(false)}>Plano</button></div>
+        {puedeEditar && <div className="fila junto">
+          {diseno && <button className="btn sec" onClick={() => setNuevo(true)}><Icono n="mas" s={18} />Mueble</button>}
+          <button className={`btn ${diseno ? "" : "sec"}`} onClick={() => setDiseno((d) => !d)}><Icono n="editar" s={18} />{diseno ? "Listo" : "Acomodar"}</button>
+        </div>}
+      </div>
+      {diseno && <p className="aviso-diseno"><Icono n="info" s={18} />Arrastra los muebles para acomodarlos como están en el cuarto de verdad. Toca uno para editar su tamaño o borrarlo.</p>}
+
+      <section className="tarjeta sala-tarjeta">
+        {tres && !diseno
+          ? <Vista3D letra={letra} selId={selId} onMueble={(id) => { const m = api.mueble.get(id); if (m) abrir(m); }} />
+          : <div className="sala-marco" style={{ "--ar": ar } as React.CSSProperties}>
+            <Sala letra={letra} ar={ar} tres={false} muebles={muebles} diseno={diseno} selId={selId} cajaId={sp.get("c")} onAbrir={abrir} mesas={mesas} />
+          </div>}
+        <div className="leyenda">
+          <span><i className="l-estante" />Estante o mueble</span><span><i className="l-mesa" />Mesa (se ven las cajas)</span><span><i className="l-pelig" />Hay algo agotado</span><span><i className="l-fuera" />Caja que salió</span>
+        </div>
+      </section>
+
+      {sel && !diseno && <MuebleHoja mueble={sel} cajaId={sp.get("c")} onCerrar={() => router.replace(`/plano/${letra}`, { scroll: false })} />}
+      {sel && diseno && <FormMueble mueble={sel} letra={letra} onCerrar={() => router.replace(`/plano/${letra}`, { scroll: false })} />}
+      {nuevo && <FormMueble letra={letra} onCerrar={() => setNuevo(false)} />}
+    </div>
+  );
+}
+
+function Sala({ letra, ar, tres, muebles, diseno, selId, cajaId, onAbrir, mesas }: { letra: string; ar: number; tres: boolean; muebles: Mueble[]; diseno: boolean; selId: string | null; cajaId: string | null; onAbrir: (m: Mueble) => void; mesas: Mueble[] }) {
+  const { recargar } = useDatos();
+  const aviso = useAviso();
+  const geo = geoDe(letra);
+  const [mov, setMov] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  const empezar = (e: React.PointerEvent, m: Mueble) => {
+    if (!diseno) return;
+    const marco = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId);
+    const dx = (e.clientX - marco.left) / marco.width * 100 - m.x, dy = (e.clientY - marco.top) / marco.height * 100 - m.y;
+    let ult = { x: m.x, y: m.y };
+    const mover = (ev: PointerEvent) => {
+      ult = { x: Math.max(0, Math.min(100 - m.ancho, Math.round(((ev.clientX - marco.left) / marco.width * 100 - dx) * 10) / 10)), y: Math.max(0, Math.min(100 - m.fondo, Math.round(((ev.clientY - marco.top) / marco.height * 100 - dy) * 10) / 10)) };
+      setMov({ id: m.id, ...ult });
+    };
+    const soltar = async () => {
+      el.removeEventListener("pointermove", mover); el.removeEventListener("pointerup", soltar);
+      if (Math.abs(ult.x - m.x) > 0.2 || Math.abs(ult.y - m.y) > 0.2) {
+        const r = await actualizar("muebles", { x: ult.x, y: ult.y }, { id: m.id });
+        if (!r.ok) aviso(r.error, { tono: "error" }); else await recargar();
+      } else onAbrir(m);
+      setMov(null);
+    };
+    el.addEventListener("pointermove", mover); el.addEventListener("pointerup", soltar);
+  };
+
+  return (
+    <div className={`sala${tres ? " tres" : ""}`} style={{ aspectRatio: String(ar) }} id="sala">
+      {tres && Array.from({ length: 5 }, (_, i) => (
+        <svg key={`g${i}`} className="sala-piso capa" style={{ transform: `translateZ(${-(i + 1) * 0.28}cqw)` }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points={puntosCuarto(geo)} fill={i === 4 ? "#7f8fb8" : "#97a6cb"} stroke="#97a6cb" strokeWidth="1" vectorEffect="non-scaling-stroke" /></svg>
+      ))}
+      <svg className="sala-piso" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={puntosCuarto(geo)} fill="#fbfcff" stroke="#9fb0d6" strokeWidth="2.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        {geo.puerta?.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.2" fill="var(--orbita)" />)}
+      </svg>
+      {tres && Array.from({ length: 9 }, (_, i) => (
+        <svg key={`w${i}`} className="sala-piso pared-capa" style={{ transform: `translateZ(${(i + 1) * 0.3}cqw)` }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points={puntosCuarto(geo)} fill="none" stroke={i === 8 ? "#ffffff" : "#c9d4ee"} strokeWidth={i === 8 ? 3 : 2.4} vectorEffect="non-scaling-stroke" strokeLinejoin="round" /></svg>
+      ))}
+      {muebles.map((m) => {
+        const p = mov?.id === m.id ? mov : m;
+        const estilo: React.CSSProperties = { left: `${p.x}%`, top: `${p.y}%`, width: `${m.ancho}%`, height: `${m.fondo}%` };
+        if (m.tipo === "silla") {
+          const ang = m.angulo ?? anguloSilla(m, mesas, ar);
+          return <div key={m.id} id={"mueble-" + m.id} className={`m-silla${diseno ? " mover" : ""}`} style={{ ...estilo, "--ang": `${ang}deg` } as React.CSSProperties} onPointerDown={(e) => empezar(e, m)} aria-hidden="true"><span /></div>;
+        }
+        if (m.tipo === "tv" || m.tipo === "pizarra") return <div key={m.id} className={`m-${m.tipo}${diseno ? " mover" : ""}`} style={estilo} onPointerDown={(e) => empezar(e, m)} title={m.nombre ?? m.codigo ?? ""} />;
+        return <MuebleSala key={m.id} m={m} estilo={estilo} diseno={diseno} activo={selId === m.id} cajaId={cajaId} onClick={() => onAbrir(m)} onPointerDown={(e) => empezar(e, m)} />;
+      })}
+    </div>
+  );
+}
+
+function MuebleSala({ m, estilo, diseno, activo, cajaId, onClick, onPointerDown }: { m: Mueble; estilo: React.CSSProperties; diseno: boolean; activo: boolean; cajaId: string | null; onClick: () => void; onPointerDown: (e: React.PointerEvent) => void }) {
+  const { api } = useDatos();
+  const guarda = GUARDA.has(m.tipo);
+  const filas = api.stockDeMueble.get(m.id) ?? [];
+  const unidades = filas.reduce((n, s) => n + s.cantidad, 0);
+  const alerta = filas.some((s) => { const p = api.producto.get(s.producto); return p && api.estado(p) === "agotado"; });
+  const cajas = api.cajasDeMueble.get(m.id) ?? [];
+  const activos = api.activosDeMueble.get(m.id) ?? [];
+  const clase = `m-${m.tipo === "mesa" ? "mesa" : guarda ? (m.tipo === "zona_piso" ? "zona" : "estante") : "otro"}${diseno ? " mover" : ""}${activo ? " sel" : ""}${alerta ? " alerta" : ""}${m.forma === "oval" ? " oval" : ""}${m.forma === "L" ? ` ele esq-${m.esquina ?? "bl"}` : ""}`;
+  const etiqueta = m.codigo ?? m.nombre ?? TIPOS_MUEBLE[m.tipo];
+  const mesa = m.tipo === "mesa";
+  const libres = mesa ? cajas.filter((c) => c.nivel === 1) : [];
+  return (
+    <button type="button" id={"mueble-" + m.id} className={clase} style={estilo} onClick={diseno ? undefined : onClick} onPointerDown={onPointerDown} aria-label={`${etiqueta}${m.nombre ? ` ${m.nombre}` : ""}${unidades ? `, ${unidades} cosas` : ""}`}>
+      {m.tipo !== "mesa" && m.niveles.length > 0 && <span className="m-niveles" aria-hidden="true">{m.niveles.map((_, i) => <i key={i} />)}</span>}
+      {mesa && m.forma === "L" && <span className="ele-capas" aria-hidden="true">{Array.from({ length: 9 }, (_, k) => <i key={k} style={{ "--k": k } as React.CSSProperties} />)}</span>}
+      {mesa && libres.map((c) => <span key={c.id} className={`m-caja-mini${cajaId === c.id ? " pulso" : ""}${c.fuera_desde ? " fuera" : ""}`} style={{ left: `${c.pos_x ?? 50}%`, top: `${c.pos_y ?? 50}%`, background: c.fuera_desde ? "transparent" : c.color ?? "#c8a06a" }} />)}
+      {mesa && activos.filter((a) => a.pos_x != null).map((a) => <span key={a.codigo} className="m-activo-mini" style={{ left: `${a.pos_x}%`, top: `${a.pos_y}%` }} />)}
+      <span className="m-etq">{etiqueta}</span>
+      {(unidades > 0 || (mesa && cajas.length > 0)) && !diseno && <span className="m-cuenta">{mesa ? plural(cajas.length, "caja", "cajas") : unidades}</span>}
+      {alerta && <span className="m-punto" aria-hidden="true" />}
+    </button>
+  );
+}
+
+export { CajaIso, IconoProducto, Chips, Hoja, Insignia };
+export type { Caja };
