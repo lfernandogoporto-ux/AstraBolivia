@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ProveedorDatos, useDatos } from "@/lib/datos";
+import { alCambiarCola, pendientes, salir, vaciarCola } from "@/lib/acciones";
+import { Icono, type NombreIcono } from "./iconos";
+import { Avatar, ProveedorAvisos, useAviso, Esqueleto } from "./ui";
+import { Buscador } from "./Buscador";
+import { Escaner } from "./Escaner";
+import { ProveedorOperar } from "./Operar";
+import { ROLES, type Rol } from "@/lib/tipos";
+
+interface Enlace { href: string; texto: string; icono: NombreIcono; roles?: Rol[] }
+const ENLACES: Enlace[] = [
+  { href: "/inicio", texto: "Panel", icono: "panel" },
+  { href: "/plano", texto: "Plano", icono: "plano" },
+  { href: "/inventario", texto: "Inventario", icono: "inventario" },
+  { href: "/prestamos", texto: "Préstamos", icono: "prestamos" },
+  { href: "/reponer", texto: "Reponer", icono: "reponer", roles: ["admin", "directivo", "staff"] },
+  { href: "/kits", texto: "Kits", icono: "kits" },
+  { href: "/etiquetas", texto: "Etiquetas", icono: "etiquetas", roles: ["admin", "directivo", "staff"] },
+  { href: "/personas", texto: "Personas", icono: "personas", roles: ["admin", "directivo"] },
+  { href: "/ajustes", texto: "Ajustes", icono: "ajustes", roles: ["admin", "directivo", "staff"] },
+];
+
+export function Marco({ children }: { children: ReactNode }) {
+  return (
+    <ProveedorDatos>
+      <ProveedorAvisos>
+        <ProveedorOperar>
+          <Casco>{children}</Casco>
+        </ProveedorOperar>
+      </ProveedorAvisos>
+    </ProveedorDatos>
+  );
+}
+
+function Casco({ children }: { children: ReactNode }) {
+  const { api, cargando, error, enLinea } = useDatos();
+  const ruta = usePathname();
+  const aviso = useAviso();
+  const router = useRouter();
+  const [buscando, setBuscando] = useState(false);
+  const [escaneando, setEscaneando] = useState(false);
+  const cola = useSyncExternalStore(alCambiarCola, pendientes, () => 0);
+
+  useEffect(() => {
+    if (error === "Sin sesión") router.replace(`/entrar?siguiente=${encodeURIComponent(ruta)}`);
+  }, [error, ruta, router]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => null);
+  }, []);
+
+  useEffect(() => {
+    if (!enLinea || !cola) return;
+    void vaciarCola().then((r) => {
+      if (r.enviados) aviso(`Se enviaron ${r.enviados} movimientos que estaban esperando internet.`);
+      r.rechazados.forEach((t) => aviso(`No se pudo registrar: ${t}`, { tono: "error" }));
+    });
+  }, [enLinea, cola, aviso]);
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName))) {
+        e.preventDefault(); setBuscando(true);
+      }
+    };
+    document.addEventListener("keydown", f);
+    return () => document.removeEventListener("keydown", f);
+  }, []);
+
+  const enlaces = useMemo(() => ENLACES.filter((e) => !e.roles || (api.rol && e.roles.includes(api.rol))), [api.rol]);
+  const esTablet = !!api.tablet;
+  const contadores: Record<string, number> = {
+    "/prestamos": api.atrasados.length,
+    "/reponer": api.productos.filter((p) => p.activo && api.estado(p) !== "ok").length,
+  };
+  const titulo = ENLACES.find((e) => ruta === e.href || ruta.startsWith(e.href + "/"))?.texto ?? "ASTRA";
+
+  useEffect(() => { if (!cargando && esTablet && !ruta.startsWith("/tablet")) router.replace("/tablet"); }, [cargando, esTablet, ruta, router]);
+
+  if (!cargando && esTablet) return <div className="tablet-marco">{children}</div>;
+  if (!cargando && error && error !== "Sin sesión") {
+    return <div className="pagina"><div className="tarjeta"><h2>No se pudo cargar el inventario</h2><p className="sub">{error}</p><button className="btn" onClick={() => location.reload()}>Reintentar</button></div></div>;
+  }
+  if (!cargando && !api.yo) {
+    return (
+      <div className="pagina" style={{ maxWidth: 560, marginTop: 60 }}>
+        <div className="tarjeta pila">
+          <h2>Tu cuenta no tiene ficha todavía</h2>
+          <p className="sub">Entraste, pero tu correo no está en la lista de personas de ASTRA. Pídele al administrador que te invite con este correo.</p>
+          <button className="btn sec" onClick={() => void salir()}>Salir</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <aside className="riel" aria-label="Menú principal">
+        <div className="riel-logo"><Image src="/logo-astra.webp" alt="ASTRA" width={30} height={30} priority /></div>
+        <nav>
+          {enlaces.map((e) => {
+            const activo = ruta === e.href || ruta.startsWith(e.href + "/");
+            const n = contadores[e.href] ?? 0;
+            return (
+              <Link key={e.href} href={e.href} aria-current={activo ? "page" : undefined}>
+                <Icono n={e.icono} s={22} />
+                <span>{e.texto}</span>
+                {n > 0 && <span className="contador">{n > 99 ? "99+" : n}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="riel-pie">
+          {esTablet && <Link href="/tablet"><Icono n="tablet" s={22} /><span>Tablet</span></Link>}
+          <div className="yo" title={api.yo ? `${api.yo.nombre} · ${ROLES[api.yo.rol]}` : ""}>{api.yo && <Avatar nombre={api.yo.nombre} tam={36} />}</div>
+          <button type="button" onClick={() => void salir()}><Icono n="salir" s={22} /><span>Salir</span></button>
+        </div>
+      </aside>
+      <div className="principal">
+        <header className="cabecera">
+          <h1>{titulo}{api.yo && <small>{ROLES[api.yo.rol]}</small>}</h1>
+          <div className="acciones">
+            {!enLinea && <span className="estado-red"><Icono n="sinred" s={15} />Sin internet{cola > 0 ? ` · ${cola} en espera` : ""}</span>}
+            {enLinea && cola > 0 && <span className="estado-red">Enviando {cola}…</span>}
+            <button type="button" className="btn-icono" onClick={() => setEscaneando(true)} aria-label="Escanear etiqueta QR"><Icono n="etiquetas" s={22} /></button>
+            <button type="button" className="buscador-boton" onClick={() => setBuscando(true)} aria-label="Buscar"><Icono n="buscar" s={18} /><span>¿Qué buscas?</span><kbd>Ctrl K</kbd></button>
+          </div>
+        </header>
+        {cargando && <div className="pagina"><Esqueleto filas={5} /></div>}
+        <div hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</div>
+      </div>
+      {buscando && <Buscador abierto onCerrar={() => setBuscando(false)} />}
+      {escaneando && <Escaner abierto onCerrar={() => setEscaneando(false)} />}
+    </div>
+  );
+}

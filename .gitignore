@@ -42,3 +42,6 @@ next-env.d.ts
 
 # la plantilla sí va al repo
 !.env.example
+
+# cuentas de prueba
+.demo-credenciales.txt
