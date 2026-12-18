@@ -2,6 +2,7 @@
 import type { Producto } from "@/lib/tipos";
 
 const TRAZOS = {
+  menu: "M4 7h16M4 12h16M4 17h16",
   girar: "M20 12a8 8 0 11-2.3-5.6M20 4v4h-4",
   capas: "M3 8l9-4 9 4-9 4zM3 12.5l9 4 9-4M3 17l9 4 9-4",
   panel: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
