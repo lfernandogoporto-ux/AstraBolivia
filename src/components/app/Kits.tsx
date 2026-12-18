@@ -31,7 +31,7 @@ export function Kits() {
               <section key={k.id} className="tarjeta kit">
                 <header><div><h2>{k.nombre}</h2>{k.descripcion && <small>{k.descripcion}</small>}</div>{faltan.length ? <Insignia tono="alerta" icono="alerta">Faltan {faltan.length}</Insignia> : <Insignia tono="ok" icono="check">Completo</Insignia>}</header>
                 <ul className="kit-items">{items.map((i) => { const p = api.producto.get(i.producto); const hay = p ? api.enCasa(p) : 0; return p ? <li key={i.producto} className={hay < i.cantidad ? "falta" : ""}><IconoProducto p={p} tam={30} /><span>{p.nombre}</span><b>×{i.cantidad}</b></li> : null; })}</ul>
-                <div className="fila"><button className="btn" disabled={faltan.length > 0 || !api.puede("admin", "directivo", "staff", "mentor")} onClick={() => operar({ tipo: "kit", kitId: k.id })}>Sacar el kit</button>{esStaff && <button className="btn sec" onClick={() => setEditar(k)}><Icono n="editar" s={16} />Editar</button>}</div>
+                <div className="fila">{api.puede("admin", "directivo", "staff", "mentor") && <button className="btn" disabled={faltan.length > 0} onClick={() => operar({ tipo: "kit", kitId: k.id })}>Sacar el kit</button>}{esStaff && <button className="btn sec" onClick={() => setEditar(k)}><Icono n="editar" s={16} />Editar</button>}</div>
                 <p className="sub" style={{ margin: 0 }}>{plural(items.length, "producto", "productos")}</p>
               </section>
             );

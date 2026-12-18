@@ -44,6 +44,7 @@ function Casco({ children }: { children: ReactNode }) {
   const aviso = useAviso();
   const router = useRouter();
   const [buscando, setBuscando] = useState(false);
+  const [mas, setMas] = useState(false);
   const [escaneando, setEscaneando] = useState(false);
   const cola = useSyncExternalStore(alCambiarCola, pendientes, () => 0);
 
@@ -116,6 +117,7 @@ function Casco({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        <button type="button" className="riel-mas" onClick={() => setMas(true)} aria-label="Más opciones" aria-expanded={mas}><Icono n="menu" s={22} /><span>Más</span></button>
         <div className="riel-pie">
           {esTablet && <Link href="/tablet"><Icono n="tablet" s={22} /><span>Tablet</span></Link>}
           <div className="yo" title={api.yo ? `${api.yo.nombre} · ${ROLES[api.yo.rol]}` : ""}>{api.yo && <Avatar nombre={api.yo.nombre} tam={36} />}</div>
@@ -135,6 +137,19 @@ function Casco({ children }: { children: ReactNode }) {
         {cargando && <div className="pagina"><Esqueleto filas={5} /></div>}
         <div hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</div>
       </div>
+      {mas && (
+        <div className="menu-mas-fondo" onClick={() => setMas(false)}>
+          <div className="menu-mas" role="dialog" aria-label="Más opciones" onClick={(e) => e.stopPropagation()}>
+            <span className="hoja-asa" aria-hidden="true" />
+            {api.yo && <div className="menu-mas-yo"><Avatar nombre={api.yo.nombre} tam={44} /><div><b>{api.yo.nombre}</b><small>{ROLES[api.yo.rol]}</small></div></div>}
+            <nav className="menu-mas-enlaces">
+              {enlaces.slice(4).map((e) => <Link key={e.href} href={e.href} onClick={() => setMas(false)} aria-current={ruta.startsWith(e.href) ? "page" : undefined}><Icono n={e.icono} s={22} /><span>{e.texto}</span>{(contadores[e.href] ?? 0) > 0 && <b className="contador">{contadores[e.href]}</b>}</Link>)}
+              <Link href="/cuenta/clave" onClick={() => setMas(false)}><Icono n="candado" s={22} /><span>Cambiar contraseña</span></Link>
+            </nav>
+            <button type="button" className="btn sec menu-mas-salir" onClick={() => void salir()}><Icono n="salir" s={20} />Salir</button>
+          </div>
+        </div>
+      )}
       {buscando && <Buscador abierto onCerrar={() => setBuscando(false)} />}
       {escaneando && <Escaner abierto onCerrar={() => setEscaneando(false)} />}
     </div>

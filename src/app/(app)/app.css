@@ -217,7 +217,9 @@
   .riel-logo, .riel-pie { display: none; }
   .riel nav { flex-direction: row; justify-content: space-around; overflow: visible; }
   .riel a { flex: 1; min-height: 52px; font-size: 10.5px; padding: 6px 0; }
-  .riel a:nth-child(n+6) { display: none; }
+  .riel a:nth-child(n+5) { display: none; }
+  .riel-mas { display: flex !important; flex: 1 1 0; }
+  .riel nav { flex: 4 1 0; }
   .riel a[aria-current="page"] { background: transparent; }
   .riel a[aria-current="page"]::before { left: 50%; top: 2px; bottom: auto; width: 20px; height: 3px; transform: translateX(-50%); border-radius: 0 0 3px 3px; }
   .riel a[aria-current="page"] svg { color: #7fa6ff; }
@@ -731,3 +733,145 @@
 .v3d-cosa { padding: 2px 6px; border-radius: 6px; background: rgba(13,21,48,.86); color: #fff; font-size: 10px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .v3d-mueble.cambio { animation: v3d-cambio 1.2s ease-out 2; }
 @keyframes v3d-cambio { 30% { transform: scale(1.25); box-shadow: 0 0 0 4px rgba(31,157,107,.5); } }
+
+/* ---------- fondo espacial: la app flota sobre la galaxia ---------- */
+.fondo-espacio { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 0; display: block; pointer-events: none; }
+.app, .tablet-marco, .app-cargando, .kiosco { position: relative; z-index: 1; background: transparent; }
+.principal { background: transparent; }
+.app-cargando { color: #c9d4f2; }
+.riel { background: linear-gradient(180deg, rgba(11, 31, 75, .82) 0%, rgba(6, 16, 42, .86) 100%); backdrop-filter: blur(14px); border-right-color: rgba(255, 255, 255, .08); }
+.cabecera { background: rgba(6, 14, 38, .55); backdrop-filter: blur(14px) saturate(1.3); border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.cabecera h1 { color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+.cabecera h1 small { color: #aebbe0; }
+.cabecera .btn-icono { background: rgba(255, 255, 255, .1); color: #fff; border-color: rgba(255, 255, 255, .16); }
+.cabecera .btn-icono:hover { background: rgba(255, 255, 255, .18); }
+.cabecera .buscador-boton { background: rgba(255, 255, 255, .94); }
+/* textos que van directo sobre el espacio */
+.pagina > :where(h1, h2, h3, h4, p, small, .sub), .cuarto-cab :where(h2, .sub, .fila), .pagina > header :where(h1, h2, h3, p, small, .sub) { color: #eef2ff; }
+.cuarto-cab .btn-icono { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .18); }
+.pagina > .sub, .pagina > p { color: #c3cdea; }
+.tarjeta, .kpi, .cuarto-fila, .hoja, .buscar { color: var(--tinta); }
+.tarjeta { box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 18px 50px -24px rgba(0, 0, 0, .65); }
+.tarjeta:where(:hover) { transition: box-shadow var(--medio); }
+@media print { .fondo-espacio { display: none; } }
+.saludo h2 { color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .45); }
+.saludo p { color: #c3cdea; }
+/* regla general: claro sobre el espacio, oscuro dentro de lo blanco */
+.principal :where(h1, h2, h3, h4) { color: #fff; }
+.principal :where(.sub, .rotulo) { color: #c3cdea; }
+.principal :is(.tarjeta, .kpi, .cuarto-fila, .acta, .lugares, .atajos-rejilla, .celda-prod, .celda-caja, .etq, .kiosco-fila, .aviso-diseno, .v3d) :where(h1, h2, h3, h4) { color: var(--tinta); }
+.principal :is(.tarjeta, .kpi, .cuarto-fila, .acta, .lugares, .atajos-rejilla, .celda-prod, .celda-caja, .etq, .kiosco-fila, .aviso-diseno, .v3d) :where(.sub, .rotulo) { color: var(--suave); }
+.principal .chips-fila .rotulo { color: #c3cdea; }
+.principal .tarjeta .chips-fila .rotulo { color: var(--suave); }
+/* tablet (kiosco) sobre el espacio */
+.kiosco :where(h1, h2, h3, h4) { color: #fff; text-shadow: 0 2px 16px rgba(0, 0, 0, .4); }
+.kiosco :where(.sub, p) { color: #c3cdea; }
+.kiosco :is(.tarjeta, .kiosco-fila, .kiosco-gente button, .kiosco-rejilla button, .teclado, .hoja, .kiosco-buscar) :where(h1, h2, h3, h4) { color: var(--tinta); text-shadow: none; }
+.kiosco :is(.tarjeta, .kiosco-fila, .kiosco-gente button, .kiosco-rejilla button, .hoja, .kiosco-buscar) :where(.sub, p) { color: var(--suave); }
+.kiosco-saludo b { color: #fff; }
+.kiosco-saludo span { color: #c3cdea; }
+.kiosco-vacio { color: #c3cdea; }
+
+/* botón "Más" del menú de abajo (solo en pantallas chicas) */
+.riel-mas { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 0; border: 0; background: none; color: inherit; font-size: 10.5px; font-weight: 500; line-height: 1.1; font-family: inherit; cursor: pointer; border-radius: 14px; }
+.riel-mas:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.menu-mas-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(4, 10, 28, .55); backdrop-filter: blur(4px); display: flex; align-items: flex-end; animation: entra-fondo var(--medio) both; }
+@keyframes entra-fondo { from { opacity: 0; } }
+.menu-mas { width: 100%; background: #fff; color: var(--tinta); border-radius: 24px 24px 0 0; padding: 6px 18px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 14px; box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .6); animation: sube-hoja var(--medio) both; }
+.menu-mas .hoja-asa { display: block; width: 40px; height: 4px; border-radius: 2px; background: #cfd6e8; margin: 8px auto 0; }
+.menu-mas-yo { display: flex; align-items: center; gap: 12px; padding: 4px 2px; }
+.menu-mas-yo div { display: grid; }
+.menu-mas-yo small { color: var(--suave); }
+.menu-mas-enlaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.menu-mas-enlaces a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--linea); color: var(--tinta); text-decoration: none; font-weight: 600; background: var(--tiza); }
+.menu-mas-enlaces a[aria-current="page"] { border-color: var(--orbita); background: var(--info-fondo); }
+.menu-mas-enlaces .contador { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--senal); color: #fff; font-size: 11px; display: grid; place-items: center; }
+.menu-mas-salir { width: 100%; }
+@media (min-width: 821px) { .menu-mas-fondo { display: none; } }
+/* inventario en celular: se esconde la columna "Dónde" para que entre sin correr la tabla */
+@media (max-width: 640px) { .tabla-inv th:nth-child(2), .tabla-inv td:nth-child(2) { display: none; } .tabla-inv th, .tabla-inv td { padding-left: 10px; padding-right: 10px; } }
+
+/* =====================================================================
+   TEMA ESPACIAL: todo combina con la galaxia (vidrio oscuro + brillo azul)
+   ===================================================================== */
+body:has(.fondo-espacio) {
+  --tinta: #eef2ff; --suave: #a9b6d9; --linea: rgba(170, 190, 255, .16); --tiza: rgba(255, 255, 255, .07);
+  --papel: #081230; --fondo: #0e1a40;
+  --ok: #4fe3a6; --ok-fondo: rgba(30, 200, 140, .16); --aviso: #ffc266; --aviso-fondo: rgba(255, 170, 40, .15);
+  --alerta-fondo: rgba(224, 17, 95, .2); --info-fondo: rgba(47, 107, 255, .2);
+  --vidrio: rgba(13, 25, 62, .72); --vidrio-2: rgba(24, 42, 96, .82); --brillo: 0 0 0 1px rgba(127, 166, 255, .45), 0 0 24px -4px rgba(47, 107, 255, .55);
+  --sombra-1: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 20px 50px -26px rgba(0, 0, 0, .85);
+  background: #050b1f; color-scheme: dark;
+}
+/* superficies de vidrio */
+body:has(.fondo-espacio) :is(.tarjeta, .kpi, .cuarto-fila, .atajos-rejilla button, .lugares button, .lugar-uno, .estado-vuelta button, .kiosco-gente button, .kiosco-rejilla button, .kiosco-fila, .kiosco-buscar, .punto, .campo-buscar, .buscador-boton, .teclado button, .cantidad > button) {
+  background: var(--vidrio); border-color: var(--linea); color: var(--tinta); backdrop-filter: blur(14px) saturate(1.25);
+}
+body:has(.fondo-espacio) .tarjeta { box-shadow: var(--sombra-1); }
+body:has(.fondo-espacio) :is(.cuarto-fila, .atajos-rejilla button, .lugares button, .kiosco-gente button, .kiosco-rejilla button, .kiosco-fila, .estado-vuelta button):hover { background: var(--vidrio-2); border-color: rgba(127, 166, 255, .45); box-shadow: var(--brillo); }
+body:has(.fondo-espacio) .kpi { transition: transform var(--medio), box-shadow var(--medio); }
+body:has(.fondo-espacio) .kpi:hover { transform: translateY(-3px); box-shadow: var(--brillo); }
+body:has(.fondo-espacio) .kpi.alerta { border-color: rgba(224, 17, 95, .45); background: linear-gradient(180deg, rgba(13, 25, 62, .78), rgba(70, 12, 45, .7)); }
+body:has(.fondo-espacio) .teclado button:active { background: var(--orbita); }
+body:has(.fondo-espacio) .cantidad > button:last-child { background: var(--orbita); border-color: var(--orbita); }
+body:has(.fondo-espacio) .cantidad label { background: rgba(255, 255, 255, .06); }
+/* ventanas, menús y buscador: casi opacos para leer cómodo */
+body:has(.fondo-espacio) :is(.hoja, .buscar, .menu-mas) { background: rgba(10, 19, 48, .97); color: var(--tinta); border: 1px solid var(--linea); backdrop-filter: blur(18px); }
+body:has(.fondo-espacio) .hoja-pie { background: rgba(10, 19, 48, .98); border-top-color: var(--linea); }
+body:has(.fondo-espacio) .hoja-fondo, body:has(.fondo-espacio) .menu-mas-fondo { background: rgba(2, 6, 20, .6); }
+body:has(.fondo-espacio) .menu-mas-enlaces a { background: rgba(255, 255, 255, .06); color: var(--tinta); }
+body:has(.fondo-espacio) .menu-mas-enlaces a[aria-current="page"] { background: var(--info-fondo); border-color: var(--orbita); }
+/* botones */
+body:has(.fondo-espacio) .btn { box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 8px 22px -8px rgba(47, 107, 255, .9); }
+body:has(.fondo-espacio) .btn:hover { background: #4a80ff; box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 0 26px -2px rgba(47, 107, 255, .85); }
+body:has(.fondo-espacio) .btn.sec { background: rgba(255, 255, 255, .08); color: var(--tinta); border-color: var(--linea); box-shadow: none; }
+body:has(.fondo-espacio) .btn.sec:hover { background: rgba(255, 255, 255, .15); border-color: rgba(127, 166, 255, .5); }
+body:has(.fondo-espacio) .btn.fantasma:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+body:has(.fondo-espacio) .btn.peligro { box-shadow: 0 8px 22px -8px rgba(224, 17, 95, .9); }
+body:has(.fondo-espacio) .btn-icono { color: var(--suave); }
+body:has(.fondo-espacio) .btn-icono:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+body:has(.fondo-espacio) .mantener { background: rgba(224, 17, 95, .08); }
+/* campos */
+body:has(.fondo-espacio) :is(.app, .hoja-fondo, .kiosco) :is(select, textarea, input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="email"], input[type="password"], input[type="tel"]) { background: rgba(255, 255, 255, .06); border-color: var(--linea); color: var(--tinta); }
+body:has(.fondo-espacio) :is(.app, .hoja-fondo, .kiosco) :is(select, textarea, input):focus { border-color: #7fa6ff; box-shadow: 0 0 0 4px rgba(47, 107, 255, .25), 0 0 20px -4px rgba(47, 107, 255, .7); }
+body:has(.fondo-espacio) select option { background: #0e1a40; color: #eef2ff; }
+body:has(.fondo-espacio) ::placeholder { color: #8090b8; }
+/* chips y pestañas */
+body:has(.fondo-espacio) .chip { background: rgba(255, 255, 255, .07); border-color: var(--linea); color: var(--tinta); }
+body:has(.fondo-espacio) .chip:hover { border-color: rgba(127, 166, 255, .55); background: rgba(255, 255, 255, .12); }
+body:has(.fondo-espacio) .chip.on { background: var(--orbita); border-color: #7fa6ff; box-shadow: 0 0 18px -4px rgba(47, 107, 255, .9); }
+body:has(.fondo-espacio) .seg { background: rgba(255, 255, 255, .07); }
+body:has(.fondo-espacio) .seg-pastilla { background: rgba(127, 166, 255, .28); box-shadow: 0 0 14px -4px rgba(47, 107, 255, .8); }
+body:has(.fondo-espacio) .seg button { color: var(--suave); }
+body:has(.fondo-espacio) .seg button.on { color: #fff; }
+body:has(.fondo-espacio) .seg-mini { background: rgba(255, 255, 255, .08); }
+body:has(.fondo-espacio) .seg-mini button { color: var(--suave); }
+body:has(.fondo-espacio) .seg-mini button.on { background: var(--orbita); color: #fff; }
+/* tablas */
+body:has(.fondo-espacio) .tabla td { border-bottom-color: rgba(170, 190, 255, .09); }
+body:has(.fondo-espacio) .tabla tr:hover td { background: rgba(127, 166, 255, .07); }
+body:has(.fondo-espacio) :is(.insignia.info, .mov-ico.salida, .mov-ico.prestamo) { color: #9dbbff; }
+body:has(.fondo-espacio) .buscador-boton kbd { background: rgba(255, 255, 255, .08); }
+body:has(.fondo-espacio) .aviso-diseno { background: var(--info-fondo); color: var(--tinta); border-color: rgba(127, 166, 255, .35); }
+/* lo que se imprime o es "papel" (QR, acta, estantes dibujados, plano plano) sigue claro */
+body:has(.fondo-espacio) :is(.qr, .acta, .etq, .estante, .mesa-vista, .sala-marco, .v3d-cuarto, .v3d-mueble, .v3d-zona) {
+  --tinta: #0d1530; --suave: #5a6380; --linea: #dde2ee; --tiza: #f3f5fa; --info-fondo: #e6eeff; color: #0d1530;
+}
+body:has(.fondo-espacio) .celda-prod, body:has(.fondo-espacio) .celda-caja { color: #0d1530; }
+/* vista 3D: botones de vidrio y la maqueta flota sobre la galaxia */
+body:has(.fondo-espacio) .v3d-botones button { background: rgba(10, 19, 48, .72); color: #eef2ff; border: 1px solid var(--linea); }
+body:has(.fondo-espacio) .v3d-botones button.on { background: var(--orbita); }
+body:has(.fondo-espacio) .v3d-caja { background: radial-gradient(ellipse at 50% 40%, rgba(47, 107, 255, .14), rgba(5, 11, 31, 0) 70%); box-shadow: none; }
+body:has(.fondo-espacio) :is(.plano-tarjeta, .sala-tarjeta) { background: rgba(8, 16, 42, .35); backdrop-filter: none; }
+body:has(.fondo-espacio) .v3d-ayuda { color: var(--suave); }
+/* entrada suave de las tarjetas */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.fondo-espacio) .pagina > * { animation: aparece 520ms var(--fuera) backwards; }
+  body:has(.fondo-espacio) .pagina > *:nth-child(2) { animation-delay: 60ms; }
+  body:has(.fondo-espacio) .pagina > *:nth-child(3) { animation-delay: 120ms; }
+  body:has(.fondo-espacio) .pagina > *:nth-child(4) { animation-delay: 180ms; }
+  body:has(.fondo-espacio) .pagina > *:nth-child(n+5) { animation-delay: 240ms; }
+  @keyframes aparece { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } }
+}
+body:has(.fondo-espacio) .insignia.alerta { color: #ff8ab3; background: rgba(224, 17, 95, .22); }
+body:has(.fondo-espacio) .kpi.alerta .cifra { color: #ff5c95; }

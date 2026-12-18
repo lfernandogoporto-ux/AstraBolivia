@@ -150,7 +150,8 @@ function reja(p: THREE.Object3D, h: Hueco) {
 
 // ---------- escena ----------
 export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): Escena {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setClearColor(0x000000, 0); // transparente: la maqueta flota sobre la galaxia de la app
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -159,7 +160,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
   const etiquetas = new CSS2DRenderer(); etiquetas.domElement.className = "v3d-etiquetas"; cont.appendChild(etiquetas.domElement);
 
   const scene = new THREE.Scene();
-  const cielo = new THREE.Color("#e7edf6"); scene.background = cielo; scene.fog = new THREE.Fog(cielo, 45, 110);
+  scene.background = null;
   const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.45;
   scene.add(new THREE.HemisphereLight("#eef4ff", "#b9a98a", 1.25));
   const sol = new THREE.DirectionalLight("#fff1dc", 2.6); sol.position.set(-14, 26, 18); sol.castShadow = true;
@@ -215,11 +216,17 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
 
     if (edificio) {
       // suelo alrededor, calle, vereda y vecinos
-      const suelo = new THREE.Mesh(geo("suelo", () => new THREE.PlaneGeometry(1, 1)), mat("#dfe6d2", { r: 1 })); suelo.scale.set(220, 220, 1); suelo.rotation.x = -Math.PI / 2; suelo.position.y = -0.06; contenido.add(suelo);
-      bloque(contenido, W + 40, 0.02, 7, matPiso("asfalto", TEX.asfalto(), 4, W + 40, 7, 0.95), 0, -0.06, D / 2 + 1.8 + 3.5);
-      for (let x = -W / 2 - 18; x < W / 2 + 18; x += 3) bloque(contenido, 1.4, 0.005, 0.14, mat("#f2f2ee", { r: 0.6 }), x, -0.04, D / 2 + 5.3);
-      bloque(contenido, W + 40, 0.12, 1.6, matPiso("vereda", TEX.baldosa("vereda", [30, 8, 78], 4), 1.6, W + 40, 1.6), 0, -0.06, D / 2 + 1.0);
-      bloque(contenido, W + 40, 0.14, 1.6, matPiso("vereda2", TEX.baldosa("vereda", [30, 8, 78], 4), 1.6, W + 40, 1.6), 0, -0.06, D / 2 + 9.6);
+      // isla redonda que se desvanece en el borde: la cuadra flota en el espacio
+      const borde = new THREE.CanvasTexture((() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d")!; const rg = g.createRadialGradient(128, 128, 60, 128, 128, 128); rg.addColorStop(0, "#fff"); rg.addColorStop(0.72, "#fff"); rg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = rg; g.fillRect(0, 0, 256, 256); return c; })());
+      const suelo = new THREE.Mesh(geo("isla", () => new THREE.CircleGeometry(1, 72)), new THREE.MeshStandardMaterial({ color: "#cfdcc0", roughness: 1, alphaMap: borde, transparent: true, depthWrite: false }));
+      suelo.scale.setScalar(36); suelo.rotation.x = -Math.PI / 2; suelo.position.y = -0.07; contenido.add(suelo);
+      const brillo = new THREE.Mesh(geo("isla", () => new THREE.CircleGeometry(1, 72)), new THREE.MeshBasicMaterial({ color: "#2f6bff", alphaMap: borde, transparent: true, opacity: 0.35, depthWrite: false }));
+      brillo.scale.setScalar(39); brillo.rotation.x = -Math.PI / 2; brillo.position.y = -0.3; contenido.add(brillo);
+      const largoCalle = W + 22;
+      bloque(contenido, largoCalle, 0.02, 7, matPiso("asfalto", TEX.asfalto(), 4, largoCalle, 7, 0.95), 0, -0.06, D / 2 + 1.8 + 3.5);
+      for (let x = -largoCalle / 2 + 1; x < largoCalle / 2 - 1; x += 3) bloque(contenido, 1.4, 0.005, 0.14, mat("#f2f2ee", { r: 0.6 }), x, -0.04, D / 2 + 5.3);
+      bloque(contenido, largoCalle, 0.12, 1.6, matPiso("vereda", TEX.baldosa("vereda", [30, 8, 78], 4), 1.6, largoCalle, 1.6), 0, -0.06, D / 2 + 1.0);
+      bloque(contenido, largoCalle, 0.14, 1.6, matPiso("vereda2", TEX.baldosa("vereda", [30, 8, 78], 4), 1.6, largoCalle, 1.6), 0, -0.06, D / 2 + 9.6);
       for (const x of [-11, -3, 8, 15]) arbol(contenido, x, D / 2 + 1.2, 1.1, r);
       const vecino = (x: number, z: number, w: number, d: number, h: number) => { bloque(contenido, w, h, d, mat("#ebe7df", { r: 0.95 }), x, -0.05, z); bloque(contenido, w + 0.3, 0.12, d + 0.3, mat("#cdbfb2", { r: 0.9 }), x, h - 0.05, z); };
       vecino(-W / 2 - 7, -2, 9, 14, 2.6); vecino(W / 2 + 7, -1, 9, 16, 2.4); vecino(-6, D / 2 + 16, 12, 8, 2.6); vecino(9, D / 2 + 16, 10, 8, 3.2); vecino(2, -D / 2 - 8, 22, 9, 2.8);
@@ -408,7 +415,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
     const dir = arriba ? new THREE.Vector3(0, 1, 0.02) : datos.modo === "edificio" ? new THREE.Vector3(0.38, 0.78, 0.82) : new THREE.Vector3(0.55, 0.95, 0.8);
     camera.position.copy(centro).addScaledVector(dir.normalize(), dist);
     controls.target.copy(centro); controls.minDistance = radio * 0.35; controls.maxDistance = dist * 2.2; controls.update();
-    const f = scene.fog as THREE.Fog; f.near = dist * 1.3; f.far = dist * 3.2;
+
   }
 
   function seleccionar(id: string | null) {
