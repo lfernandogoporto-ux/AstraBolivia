@@ -16,7 +16,8 @@ import { FormMueble } from "./FormMueble";
 import { Vista3D } from "./Vista3D";
 
 export function Cuarto({ letra }: { letra: string }) {
-  const { api } = useDatos();
+  const { api, recargar } = useDatos();
+  const aviso = useAviso();
   const router = useRouter();
   const sp = useSearchParams();
   const geo = geoDe(letra);
@@ -36,6 +37,7 @@ export function Cuarto({ letra }: { letra: string }) {
   if (!amb) return <div className="pagina"><Vacio icono="plano" titulo="Ese cuarto no existe"><Link className="btn" href="/plano">Volver al plano</Link></Vacio></div>;
   const abrir = (m: Mueble) => { router.replace(`/plano/${letra}?m=${m.id}`, { scroll: false }); };
   const mesas = muebles.filter((m) => m.tipo === "mesa");
+  const mover = async (id: string, x: number, y: number) => { const r = await actualizar("muebles", { x, y }, { id }); if (!r.ok) aviso(r.error, { tono: "error" }); else await recargar(); };
 
   return (
     <div className="pagina">
@@ -44,7 +46,7 @@ export function Cuarto({ letra }: { letra: string }) {
         <div style={{ flex: 1 }}><h2 style={{ fontSize: 26 }}><span className="cuarto-ficha chica">{letra}</span> {amb.nombre}</h2>
           <div className="fila junto sub">{resp.length ? resp.map((r) => <span key={r.p!.id} className="fila junto" style={{ gap: 6 }}><Avatar nombre={r.p!.nombre} tam={22} />{r.p!.nombre.split(" ")[0]}{r.cargo === "suplente" ? " (suplente)" : ""}</span>) : "Sin responsable"}</div>
         </div>
-        <div className="seg-mini" role="group" aria-label="Cómo ver el cuarto"><button type="button" aria-pressed={tres && !diseno} className={tres && !diseno ? "on" : ""} onClick={() => setTres(true)} disabled={diseno}>3D</button><button type="button" aria-pressed={!tres || diseno} className={!tres || diseno ? "on" : ""} onClick={() => setTres(false)}>Plano</button></div>
+        <div className="seg-mini" role="group" aria-label="Cómo ver el cuarto"><button type="button" aria-pressed={tres} className={tres ? "on" : ""} onClick={() => setTres(true)}>3D</button><button type="button" aria-pressed={!tres} className={!tres ? "on" : ""} onClick={() => setTres(false)}>Plano</button></div>
         {puedeEditar && <div className="fila junto">
           {diseno && <button className="btn sec" onClick={() => setNuevo(true)}><Icono n="mas" s={18} />Mueble</button>}
           <button className={`btn ${diseno ? "" : "sec"}`} onClick={() => setDiseno((d) => !d)}><Icono n="editar" s={18} />{diseno ? "Listo" : "Acomodar"}</button>
@@ -53,8 +55,8 @@ export function Cuarto({ letra }: { letra: string }) {
       {diseno && <p className="aviso-diseno"><Icono n="info" s={18} />Arrastra los muebles para acomodarlos como están en el cuarto de verdad. Toca uno para editar su tamaño o borrarlo.</p>}
 
       <section className="tarjeta sala-tarjeta">
-        {tres && !diseno
-          ? <Vista3D letra={letra} selId={selId} onMueble={(id) => { const m = api.mueble.get(id); if (m) abrir(m); }} />
+        {tres
+          ? <Vista3D letra={letra} selId={selId} diseno={diseno} onMueble={(id) => { const m = api.mueble.get(id); if (m) abrir(m); }} onMover={(id, x, y) => void mover(id, x, y)} />
           : <div className="sala-marco" style={{ "--ar": ar } as React.CSSProperties}>
             <Sala letra={letra} ar={ar} tres={false} muebles={muebles} diseno={diseno} selId={selId} cajaId={sp.get("c")} onAbrir={abrir} mesas={mesas} />
           </div>}

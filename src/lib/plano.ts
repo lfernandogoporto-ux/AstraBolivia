@@ -11,7 +11,7 @@ export interface CuartoGeo {
 }
 
 export const CUARTOS_GEO: CuartoGeo[] = [
-  { letra: "D", nombre: "Almacenes", x: 16.2, y: 1.3, w: 16.4, h: 14, ar: 1.59, puertas: [{ lado: "e", t: 0.82 }] },
+  { letra: "D", nombre: "Almacenes", x: 16.2, y: 1.3, w: 16.4, h: 14, ar: 1.59, puertas: [{ lado: "e", t: 0.5, ancho: 3.2, abierta: true }] },
   { letra: "", nombre: "Baño", x: 16.2, y: 15.3, w: 16.4, h: 11.4, ar: 1.96, sinInventario: true, puertas: [{ lado: "e", t: 0.6, ancho: 0.8 }] },
   { letra: "R", nombre: "Sala de reuniones", x: 15.6, y: 26.6, w: 17.1, h: 26.2, ar: 0.88, puertas: [{ lado: "e", t: 0.2 }] },
   { letra: "G", nombre: "Dirección", x: 32.3, y: 38.4, w: 16.8, h: 22.3, ar: 1.02, puertas: [{ lado: "n", t: 0.78 }] },

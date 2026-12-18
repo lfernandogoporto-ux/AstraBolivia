@@ -728,3 +728,6 @@
 .rejilla-plano > .pila { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .plano-tarjeta .v3d-caja { height: clamp(420px, 72vh, 820px); }
 @media (max-width: 640px) { .plano-tarjeta .v3d-caja, .v3d-sala .v3d-caja { height: 58vh; } }
+.v3d-cosa { padding: 2px 6px; border-radius: 6px; background: rgba(13,21,48,.86); color: #fff; font-size: 10px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.v3d-mueble.cambio { animation: v3d-cambio 1.2s ease-out 2; }
+@keyframes v3d-cambio { 30% { transform: scale(1.25); box-shadow: 0 0 0 4px rgba(31,157,107,.5); } }

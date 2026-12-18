@@ -6,25 +6,24 @@ import type { Datos3D, Escena, MuebleDatos } from "@/lib/motor3d";
 import { Icono } from "./iconos";
 
 /** Vista 3D de verdad (WebGL): se puede girar 360°, acercar y tocar cuartos o muebles. */
-export function Vista3D({ letra, selId, onCuarto, onMueble, respaldo }: { letra?: string; selId?: string | null; onCuarto?: (l: string) => void; onMueble?: (id: string) => void; respaldo?: React.ReactNode }) {
+export function Vista3D({ letra, selId, diseno, onCuarto, onMueble, onMover, respaldo }: { letra?: string; selId?: string | null; diseno?: boolean; onCuarto?: (l: string) => void; onMueble?: (id: string) => void; onMover?: (id: string, x: number, y: number) => void; respaldo?: React.ReactNode }) {
   const { api } = useDatos();
   const caja = useRef<HTMLDivElement>(null);
   const escena = useRef<Escena | null>(null);
-  const cb = useRef({ onCuarto, onMueble });
-  useEffect(() => { cb.current = { onCuarto, onMueble }; });
+  const cb = useRef({ onCuarto, onMueble, onMover });
+  useEffect(() => { cb.current = { onCuarto, onMueble, onMover }; });
   const [estado, setEstado] = useState<"cargando" | "listo" | "falla">("cargando");
   const [girando, setGirando] = useState(true);
 
   const datos = useMemo<Datos3D>(() => {
     const muebles: MuebleDatos[] = api.muebles.filter((m) => !letra || m.ambiente === letra).map((m) => {
       const filas = api.stockDeMueble.get(m.id) ?? [];
-      const porNivel: Record<number, number> = {};
-      for (const s of filas) porNivel[s.nivel] = (porNivel[s.nivel] ?? 0) + s.cantidad;
+      const items = filas.map((s) => ({ producto: s.producto, nombre: api.producto.get(s.producto)?.nombre ?? s.producto, cant: s.cantidad, nivel: s.nivel, pos: s.posicion }));
       return {
-        m, porNivel, unidades: filas.reduce((n, s) => n + s.cantidad, 0),
+        m, items, unidades: filas.reduce((n, s) => n + s.cantidad, 0),
         alerta: filas.some((s) => { const p = api.producto.get(s.producto); return !!p && api.estado(p) === "agotado"; }),
         cajas: api.cajasDeMueble.get(m.id) ?? [],
-        activos: (api.activosDeMueble.get(m.id) ?? []).filter((a) => a.pos_x != null && a.pos_y != null).map((a) => ({ x: a.pos_x!, y: a.pos_y! })),
+        activos: (api.activosDeMueble.get(m.id) ?? []).filter((a) => a.pos_x != null && a.pos_y != null).map((a) => ({ x: a.pos_x!, y: a.pos_y!, nombre: api.producto.get(a.producto)?.nombre ?? a.codigo })),
       };
     });
     const resumen: Datos3D["resumen"] = {};
@@ -35,8 +34,8 @@ export function Vista3D({ letra, selId, onCuarto, onMueble, respaldo }: { letra?
       r.unidades += s.cantidad; (prods.get(m.ambiente) ?? prods.set(m.ambiente, new Set()).get(m.ambiente)!).add(s.producto);
     }
     for (const [l, set] of prods) resumen[l]!.alertas = [...set].filter((c) => { const p = api.producto.get(c); return p && api.estado(p) !== "ok"; }).length;
-    return { modo: letra ? "cuarto" : "edificio", letra, muebles, resumen, selId: selId ?? null };
-  }, [api, letra, selId]);
+    return { modo: letra ? "cuarto" : "edificio", letra, muebles, resumen, selId: selId ?? null, diseno: !!diseno };
+  }, [api, letra, selId, diseno]);
 
   const ultimos = useRef(datos);
   useEffect(() => { ultimos.current = datos; escena.current?.actualizar(datos); }, [datos]);
@@ -49,7 +48,7 @@ export function Vista3D({ letra, selId, onCuarto, onMueble, respaldo }: { letra?
     import("@/lib/motor3d").then(({ crearEscena }) => {
       if (!vivo) return;
       try {
-        escena.current = crearEscena(el, ultimos.current, { onCuarto: (l) => cb.current.onCuarto?.(l), onMueble: (id) => cb.current.onMueble?.(id) });
+        escena.current = crearEscena(el, ultimos.current, { onCuarto: (l) => cb.current.onCuarto?.(l), onMueble: (id) => cb.current.onMueble?.(id), onMover: (id, x, y) => cb.current.onMover?.(id, x, y), onGiro: (si) => setGirando(si) });
         setEstado("listo");
       } catch { setEstado("falla"); }
     }).catch(() => vivo && setEstado("falla"));

@@ -92,3 +92,9 @@ Para saber si las pruebas detectan errores de verdad, se rompió a propósito la
 - Inicio de sesión real con correo y contraseña (falta crear la primera persona). Google quedó fuera por ahora.
 - Tablets con PIN (la pantalla todavía no existe).
 - Recuperar contraseña (la página `/cuenta/clave` todavía no existe).
+
+## Actualización 18 de diciembre de 2026
+
+Se agregaron 3 casos a `supabase/pruebas/qa_roles.sql` (32 al 34): mover un mueble del cuarto que cuida, mover uno de otro
+cuarto y crear un tablero de herramientas. Los 34 casos pasan con los 7 tipos de cuenta y no queda nada guardado.
+La prueba usa sus propios códigos (`QAQ-QAQ-…`) para no chocar con el inventario cargado.
