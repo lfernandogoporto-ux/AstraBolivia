@@ -1,0 +1,219 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import qrcode from "qrcode-generator";
+import { Icono, type NombreIcono } from "./iconos";
+import { hoyISO, sumarDias, fechaLarga, inicial } from "@/lib/util";
+
+// ---------- avisos breves ----------
+interface Toast { id: number; texto: string; tono: "ok" | "error" | "info"; deshacer?: () => void }
+const CtxToast = createContext<(t: string, o?: { tono?: Toast["tono"]; deshacer?: () => void }) => void>(() => {});
+export const useAviso = () => useContext(CtxToast);
+
+export function ProveedorAvisos({ children }: { children: ReactNode }) {
+  const [lista, setLista] = useState<Toast[]>([]);
+  const sig = useRef(1);
+  const quitar = useCallback((id: number) => setLista((l) => l.filter((t) => t.id !== id)), []);
+  const poner = useCallback((texto: string, o: { tono?: Toast["tono"]; deshacer?: () => void } = {}) => {
+    const id = sig.current++;
+    setLista((l) => [...l.slice(-2), { id, texto, tono: o.tono ?? "ok", deshacer: o.deshacer }]);
+    setTimeout(() => quitar(id), o.deshacer ? 6500 : o.tono === "error" ? 6000 : 3600);
+  }, [quitar]);
+  return (
+    <CtxToast.Provider value={poner}>
+      {children}
+      <div className="avisos" role="status" aria-live="polite">
+        {lista.map((t) => (
+          <div key={t.id} className={`aviso aviso-${t.tono}`}>
+            <Icono n={t.tono === "error" ? "alerta" : t.tono === "info" ? "info" : "check"} s={18} />
+            <span>{t.texto}</span>
+            {t.deshacer && <button type="button" onClick={() => { t.deshacer?.(); quitar(t.id); }}>Deshacer</button>}
+          </div>
+        ))}
+      </div>
+    </CtxToast.Provider>
+  );
+}
+
+// ---------- hoja lateral / inferior ----------
+export function Hoja({ abierta, onCerrar, titulo, sub, children, pie, ancha }: {
+  abierta: boolean; onCerrar: () => void; titulo: ReactNode; sub?: ReactNode; children: ReactNode; pie?: ReactNode; ancha?: boolean;
+}) {
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const previo = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!abierta) return;
+    previo.current = document.activeElement;
+    const f = (e: KeyboardEvent) => { if (e.key === "Escape") onCerrar(); };
+    document.addEventListener("keydown", f);
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    setTimeout(() => ref.current?.focus(), 30);
+    return () => { document.removeEventListener("keydown", f); document.body.style.overflow = prev; (previo.current as HTMLElement | null)?.focus?.(); };
+  }, [abierta, onCerrar]);
+  if (!abierta || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="hoja-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
+      <div className={`hoja${ancha ? " ancha" : ""}`} role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} tabIndex={-1}>
+        <div className="hoja-asa" aria-hidden="true" />
+        <header className="hoja-cab">
+          <div><h2 id={id}>{titulo}</h2>{sub && <p>{sub}</p>}</div>
+          <button type="button" className="btn-icono" onClick={onCerrar} aria-label="Cerrar"><Icono n="cerrar" /></button>
+        </header>
+        <div className="hoja-cuerpo">{children}</div>
+        {pie && <footer className="hoja-pie">{pie}</footer>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// ---------- selección ----------
+export function Chips<T extends string>({ opciones, valor, onCambio, etiqueta, multi, rotulo }: {
+  opciones: { v: T; l: ReactNode; n?: number; tono?: "alerta"; ayuda?: string }[]; valor: T | T[]; onCambio: (v: T) => void; etiqueta?: string; multi?: boolean;
+  /** Texto visible que dice de qué trata este grupo de botones. */
+  rotulo?: string;
+}) {
+  const activo = (v: T) => (multi ? (valor as T[]).includes(v) : valor === v);
+  const grupo = (
+    <div className="chips" role={multi ? "group" : "radiogroup"} aria-label={etiqueta ?? rotulo}>
+      {opciones.map((o) => (
+        <button key={o.v} type="button" role={multi ? "checkbox" : "radio"} aria-checked={activo(o.v)} title={o.ayuda} className={`chip${activo(o.v) ? " on" : ""}${o.tono ? ` ${o.tono}` : ""}`} onClick={() => onCambio(o.v)}>
+          {o.l}{o.n != null && <b>{o.n}</b>}
+        </button>
+      ))}
+    </div>
+  );
+  return rotulo ? <div className="chips-fila"><span className="rotulo">{rotulo}</span>{grupo}</div> : grupo;
+}
+
+/** Pestañas con una pastilla que se desliza al elegir. */
+export function Segmentado<T extends string>({ opciones, valor, onCambio, etiqueta }: {
+  opciones: { v: T; l: ReactNode; n?: number }[]; valor: T; onCambio: (v: T) => void; etiqueta?: string;
+}) {
+  const i = Math.max(0, opciones.findIndex((o) => o.v === valor));
+  return (
+    <div className="seg" role="tablist" aria-label={etiqueta} style={{ ["--n" as string]: opciones.length, ["--i" as string]: i }}>
+      <span className="seg-pastilla" aria-hidden="true" />
+      {opciones.map((o) => (
+        <button key={o.v} type="button" role="tab" aria-selected={o.v === valor} className={o.v === valor ? "on" : ""} onClick={() => onCambio(o.v)}>
+          {o.l}{o.n != null && o.n > 0 && <b>{o.n}</b>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Cantidad({ valor, onCambio, min = 1, max = 999, unidad, grande }: {
+  valor: number; onCambio: (n: number) => void; min?: number; max?: number; unidad?: string; grande?: boolean;
+}) {
+  const poner = (n: number) => onCambio(Math.max(min, Math.min(max, Math.round(n) || min)));
+  return (
+    <div className={`cantidad${grande ? " grande" : ""}`}>
+      <button type="button" onClick={() => poner(valor - 1)} disabled={valor <= min} aria-label="Una menos"><Icono n="menos" /></button>
+      <label>
+        <input inputMode="numeric" pattern="[0-9]*" value={valor} onChange={(e) => poner(Number(e.target.value.replace(/\D/g, "")))} onFocus={(e) => e.target.select()} aria-label="Cantidad" />
+        {unidad && <span>{unidad}</span>}
+      </label>
+      <button type="button" onClick={() => poner(valor + 1)} disabled={valor >= max} aria-label="Una más"><Icono n="mas" /></button>
+    </div>
+  );
+}
+
+/** Para acciones que no se pueden deshacer: hay que mantener apretado. */
+export function Mantener({ onConfirmar, children, deshabilitado }: { onConfirmar: () => void; children: ReactNode; deshabilitado?: boolean }) {
+  const [p, setP] = useState(0);
+  const raf = useRef<number>(0), t0 = useRef(0), alTerminar = useRef(onConfirmar);
+  useEffect(() => { alTerminar.current = onConfirmar; }, [onConfirmar]);
+  const parar = useCallback(() => { cancelAnimationFrame(raf.current); setP(0); }, []);
+  const empezar = () => {
+    if (deshabilitado) return;
+    t0.current = performance.now();
+    const paso = () => {
+      const k = Math.min(1, (performance.now() - t0.current) / 900);
+      setP(k);
+      if (k >= 1) { parar(); alTerminar.current(); } else raf.current = requestAnimationFrame(paso);
+    };
+    raf.current = requestAnimationFrame(paso);
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  return (
+    <button type="button" className="mantener" disabled={deshabilitado} onPointerDown={empezar} onPointerUp={parar} onPointerLeave={parar} onPointerCancel={parar}
+      onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) empezar(); }} onKeyUp={parar} style={{ ["--p" as string]: p }}>
+      <span className="mantener-relleno" aria-hidden="true" />
+      <span className="mantener-texto"><Icono n="basura" s={18} />{p > 0 ? "Sigue apretando…" : children}</span>
+    </button>
+  );
+}
+
+export function AtajosFecha({ valor, onCambio }: { valor: string; onCambio: (iso: string) => void }) {
+  const hoy = hoyISO();
+  const finMes = (() => { const d = new Date(hoy + "T12:00:00"); return new Date(d.getFullYear(), d.getMonth() + 1, 0, 12).toISOString().slice(0, 10); })();
+  const opciones = [
+    { l: "Hoy", sub: "esta noche", v: hoy }, { l: "Mañana", sub: "", v: sumarDias(hoy, 1) },
+    { l: "En 3 días", sub: "", v: sumarDias(hoy, 3) }, { l: "Próxima semana", sub: "", v: sumarDias(hoy, 7) },
+    { l: "Fin de mes", sub: "", v: finMes },
+  ];
+  const [otra, setOtra] = useState(false);
+  return (
+    <div className="atajos">
+      <div className="atajos-rejilla">
+        {opciones.map((o) => (
+          <button key={o.l} type="button" className={!otra && valor === o.v ? "on" : ""} onClick={() => { setOtra(false); onCambio(o.v); }}>
+            <b>{o.l}</b><small>{new Intl.DateTimeFormat("es-BO", { day: "numeric", month: "short" }).format(new Date(o.v + "T12:00:00")).replace(".", "")}</small>
+          </button>
+        ))}
+        <button type="button" className={otra ? "on" : ""} onClick={() => setOtra(true)}><b>Otra fecha…</b><small>elegir</small></button>
+      </div>
+      {otra && <input type="date" className="campo" value={valor} min={hoy} onChange={(e) => e.target.value && onCambio(e.target.value)} aria-label="Fecha en que vuelve" />}
+      <p className="atajos-res"><Icono n="reloj" s={16} />Vuelve el <b>{fechaLarga(valor)}</b></p>
+    </div>
+  );
+}
+
+// ---------- piezas chicas ----------
+export function Insignia({ tono = "neutro", children, icono }: { tono?: "neutro" | "ok" | "aviso" | "alerta" | "info"; children: ReactNode; icono?: NombreIcono }) {
+  return <span className={`insignia ${tono}`}>{icono && <Icono n={icono} s={13} />}{children}</span>;
+}
+
+export function Avatar({ nombre, tam = 36, foto }: { nombre: string; tam?: number; foto?: string | null }) {
+  const h = [...nombre].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+  // eslint-disable-next-line @next/next/no-img-element
+  if (foto) return <img src={foto} alt="" width={tam} height={tam} className="avatar" style={{ width: tam, height: tam }} />;
+  return <span className="avatar" style={{ width: tam, height: tam, fontSize: tam * 0.38, background: `oklch(0.9 0.05 ${h})`, color: `oklch(0.34 0.09 ${h})` }} aria-hidden="true">{inicial(nombre)}</span>;
+}
+
+export function Vacio({ icono = "inventario", titulo, texto, children }: { icono?: NombreIcono; titulo: string; texto?: string; children?: ReactNode }) {
+  return (
+    <div className="vacio">
+      <span><Icono n={icono} s={28} /></span>
+      <h3>{titulo}</h3>
+      {texto && <p>{texto}</p>}
+      {children}
+    </div>
+  );
+}
+
+export function Campo({ etiqueta, children, ayuda }: { etiqueta: string; children: ReactNode; ayuda?: string }) {
+  const id = useId();
+  return (
+    <div className="campo-grupo">
+      <label htmlFor={id}>{etiqueta}</label>
+      <div data-campo-id={id}>{children}</div>
+      {ayuda && <small>{ayuda}</small>}
+    </div>
+  );
+}
+
+export function Qr({ texto, tam = 140, oscuro = false }: { texto: string; tam?: number; oscuro?: boolean }) {
+  const svg = useMemo(() => {
+    const q = qrcode(0, "M"); q.addData(texto); q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace("<svg", `<svg role="img" aria-label="Código QR ${texto}"`);
+  }, [texto]);
+  return <div className={`qr${oscuro ? " oscuro" : ""}`} style={{ width: tam, height: tam }} dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+export function Esqueleto({ filas = 4 }: { filas?: number }) {
+  return <div className="esqueleto" aria-busy="true" aria-label="Cargando">{Array.from({ length: filas }, (_, i) => <span key={i} style={{ ["--i" as string]: i }} />)}</div>;
+}

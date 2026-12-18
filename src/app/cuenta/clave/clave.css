@@ -1,0 +1,11 @@
+.clave { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: radial-gradient(100% 80% at 20% 10%, #163a82 0%, #0b1f4b 40%, #050b1f 80%); }
+.clave-caja { width: min(420px, 100%); display: grid; gap: 22px; justify-items: start; background: #fff; border-radius: 24px; padding: 32px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6); }
+.clave-form { display: grid; gap: 14px; width: 100%; }
+.clave-form h1 { font-size: 30px; }
+.clave-form p { margin: 0; color: var(--suave); }
+.clave-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--suave); }
+.clave-form input { height: 50px; border-radius: 12px; border: 1px solid var(--linea); padding: 0 14px; font-size: 16px; }
+.clave-form input:focus { outline: none; border-color: var(--orbita); box-shadow: 0 0 0 4px rgba(47, 107, 255, .16); }
+.clave-form button { height: 52px; border: 0; border-radius: 14px; background: var(--orbita); color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
+.clave-form button:disabled { opacity: .5; }
+.clave-error { color: #b00c4a !important; font-weight: 600; }
