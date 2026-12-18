@@ -36,11 +36,11 @@ insert into auth.users (id, email, aud, role, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000000f6', 'qa-autoriza@ejemplo.test', 'authenticated', 'authenticated', now()),
   ('00000000-0000-0000-0000-000000000007', 'qa-sinficha@ejemplo.test', 'authenticated', 'authenticated', now());
 insert into public.cuartos_a_cargo values ('10000000-0000-0000-0000-0000000000b3', 'M', 'responsable');
-insert into public.subcategorias values ('ELE-MED', 'Medición', 'Electrónica');
-insert into public.productos (codigo, nombre, subcategoria, tipo_bien) values ('ELE-MED-001', 'Multímetro', 'ELE-MED', 'reutilizable');
-insert into public.productos_costos values ('ELE-MED-001', 120, null);
+insert into public.subcategorias values ('QAQ-QAQ', 'Medición', 'Electrónica');
+insert into public.productos (codigo, nombre, subcategoria, tipo_bien) values ('QAQ-QAQ-001', 'Multímetro', 'QAQ-QAQ', 'reutilizable');
+insert into public.productos_costos values ('QAQ-QAQ-001', 120, null);
 insert into public.muebles (id, ambiente, tipo, x, y, ancho, fondo) values ('20000000-0000-0000-0000-000000000001', 'M', 'estante', 0, 0, 1, 1);
-insert into public.stock (id, producto, mueble_id, cantidad) values ('30000000-0000-0000-0000-000000000001', 'ELE-MED-001', '20000000-0000-0000-0000-000000000001', 100);
+insert into public.stock (id, producto, mueble_id, cantidad) values ('30000000-0000-0000-0000-000000000001', 'QAQ-QAQ-001', '20000000-0000-0000-0000-000000000001', 100);
 
 -- Una salida hecha por cada persona, para probar préstamos sobre ella
 insert into roles values
@@ -93,7 +93,7 @@ select pg_temp.probar('03 Ver precios',                   'select count(*) from 
 select pg_temp.probar('04 Cambiar un precio',             'update public.productos_costos set precio_venta = 1', 'SSNNNNN');
 select pg_temp.probar('05 Ver correos de otros',          'select count(*) from public.personas_contacto where persona_id <> ''{yo}''', 'SSNNNNN');
 select pg_temp.probar('06 Ver su propio correo',          'select count(*) from public.personas_contacto where persona_id = ''{yo}''', 'SSSSSNN');
-select pg_temp.probar('07 Crear un producto',             'insert into public.productos (codigo, nombre, subcategoria, tipo_bien) values (''ELE-MED-099'', ''QA'', ''ELE-MED'', ''consumible'')', 'SSSNNNN');
+select pg_temp.probar('07 Crear un producto',             'insert into public.productos (codigo, nombre, subcategoria, tipo_bien) values (''QAQ-QAQ-099'', ''QA'', ''QAQ-QAQ'', ''consumible'')', 'SSSNNNN');
 select pg_temp.probar('08 Armar el plano de su cuarto',   'insert into public.muebles (ambiente, tipo, x, y, ancho, fondo) values (''M'', ''estante'', 1, 1, 1, 1)', 'SSSNNNN');
 select pg_temp.probar('09 Armar el plano de otro cuarto', 'insert into public.muebles (ambiente, tipo, x, y, ancho, fondo) values (''Q'', ''estante'', 1, 1, 1, 1)', 'SSNNNNN');
 select pg_temp.probar('10 Subirse a sí mismo a Admin',    'update public.personas set rol = ''admin'' where id = ''{yo}''', 'SNNNNNN');
@@ -117,6 +117,9 @@ select pg_temp.probar('27 Editar movimientos',            'update public.movimie
 select pg_temp.probar('28 Cambiar el stock a mano',       'update public.stock set cantidad = 999', 'NNNNNNN');
 select pg_temp.probar('29 Crear un aviso',                'insert into public.avisos (tipo, ambiente, mensaje, creado_por) values (''bajo'', ''M'', ''QA'', ''{yo}'')', 'SSSSNNN');
 select pg_temp.probar('30 Leer los PIN',                  'select count(*) from privado.pines', 'NNNNNNN');
+select pg_temp.probar('32 Mover un mueble de su cuarto', 'update public.muebles set x = 2 where id = ''20000000-0000-0000-0000-000000000001''', 'SSSNNNN');
+select pg_temp.probar('33 Mover un mueble de otro cuarto', 'update public.muebles set x = 2 where ambiente = ''Q''', 'SSNNNNN');
+select pg_temp.probar('34 Crear un tablero de herramientas', 'insert into public.muebles (ambiente, tipo, x, y, ancho, fondo) values (''M'', ''tablero'', 1, 1, 1, 1)', 'SSSNNNN');
 select pg_temp.probar('31 Probar PINs por su cuenta',     'select privado.verificar_pin(''10000000-0000-0000-0000-0000000000a1'', ''1234'')::int + 1', 'NNNNNNN');
 
 -- ========== ASSERT: lo obtenido tiene que ser igual a lo esperado ==========

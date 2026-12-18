@@ -4,7 +4,7 @@ export type Rol = "admin" | "directivo" | "staff" | "mentor" | "consulta";
 export type TipoBien = "consumible" | "reutilizable" | "activo";
 export type TipoMueble =
   | "repisa_colgada" | "estante" | "repisa" | "mueble" | "cajonera" | "zona_piso"
-  | "mesa" | "silla" | "tv" | "pizarra";
+  | "mesa" | "silla" | "tv" | "pizarra" | "tablero";
 export type TipoMovimiento = "entrada" | "salida" | "prestamo" | "devolucion" | "ajuste" | "baja" | "traslado";
 
 export interface Ambiente { letra: string; nombre: string; tipo: string; activo: boolean; notas: string | null }
@@ -78,10 +78,10 @@ export const ROLES: Record<Rol, string> = {
 };
 
 export const TIPOS_MUEBLE: Record<TipoMueble, string> = {
-  repisa_colgada: "Repisa colgada", estante: "Estante", repisa: "Repisa", mueble: "Mueble o armario",
+  repisa_colgada: "Repisa flotante (en la pared)", estante: "Estante", repisa: "Repisa", mueble: "Mueble o armario",
   cajonera: "Cajonera", zona_piso: "Zona de piso", mesa: "Mesa o escritorio", silla: "Silla", tv: "TV o monitor",
-  pizarra: "Pizarra",
+  pizarra: "Pizarra", tablero: "Tablero de herramientas",
 };
 
 /** Muebles con niveles y divisiones donde se guardan cosas. */
-export const GUARDA = new Set<TipoMueble>(["repisa_colgada", "estante", "repisa", "mueble", "cajonera", "zona_piso"]);
+export const GUARDA = new Set<TipoMueble>(["repisa_colgada", "estante", "repisa", "mueble", "cajonera", "zona_piso", "tablero"]);
