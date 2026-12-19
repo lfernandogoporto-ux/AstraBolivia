@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import jsQR from "jsqr";
 import { Hoja } from "./ui";
 import { Icono } from "./iconos";
 
@@ -25,7 +24,10 @@ export function Escaner({ abierto, onCerrar }: { abierto: boolean; onCerrar: () 
     let flujo: MediaStream | undefined, parar = false, timer: ReturnType<typeof setTimeout>;
     (async () => {
       try {
-        flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        // la librería que lee QR se baja recién ahora, al mismo tiempo que se pide la cámara
+        const [{ default: jsQR }, cam] = await Promise.all([import("jsqr"), navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })]);
+        flujo = cam;
+        if (parar) { cam.getTracks().forEach((t) => t.stop()); return; }
         const v = video.current; if (!v) return;
         v.srcObject = flujo; await v.play();
         const lienzo = document.createElement("canvas"), ctx = lienzo.getContext("2d", { willReadFrequently: true })!;
@@ -52,7 +54,7 @@ export function Escaner({ abierto, onCerrar }: { abierto: boolean; onCerrar: () 
       {error && <p role="alert" className="sub" style={{ color: "#b00c4a", margin: 0 }}>{error}</p>}
       <form onSubmit={(e) => { e.preventDefault(); ir(codigo); }} className="fila" style={{ flexWrap: "nowrap" }}>
         <input type="text" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="O escribe el código (CJ-0011, AST-00007…)" aria-label="Código" />
-        <button className="btn" type="submit" disabled={!codigo.trim()}><Icono n="der" s={18} /></button>
+        <button className="btn" type="submit" disabled={!codigo.trim()} aria-label="Buscar ese código"><Icono n="der" s={18} /></button>
       </form>
     </Hoja>
   );

@@ -172,7 +172,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 300);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = 1.38; controls.minPolarAngle = 0.05; controls.screenSpacePanning = true;
-  controls.autoRotate = true; controls.autoRotateSpeed = 0.55;
+  controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches; controls.autoRotateSpeed = 0.55;
   const parar = () => { if (controls.autoRotate) { controls.autoRotate = false; ev.onGiro?.(false); } };
   controls.addEventListener("start", parar);
   renderer.domElement.addEventListener("wheel", parar, { passive: true });

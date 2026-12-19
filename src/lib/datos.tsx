@@ -133,6 +133,9 @@ export function useDatos() {
   return c;
 }
 
+/** Si cambia lo que se guarda en la copia sin internet, se sube este número y las copias viejas se ignoran. */
+const COPIA_VERSION = 3;
+
 export function ProveedorDatos({ children }: { children: ReactNode }) {
   const [e, setE] = useState<Estado>(VACIO);
   const [yo, setYo] = useState<Persona | null>(null);
@@ -185,12 +188,12 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
       setE({ ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos,
         movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: new Set(pines), afuera });
       setError(null);
-      try { localStorage.setItem("astra-copia", JSON.stringify({ e: { ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos, movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: pines, afuera }, uid, en: Date.now() })); } catch { /* sin espacio: no pasa nada */ }
+      try { localStorage.setItem("astra-copia", JSON.stringify({ v: COPIA_VERSION, e: { ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos, movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: pines, afuera }, uid, en: Date.now() })); } catch { /* sin espacio: no pasa nada */ }
     } catch (err) {
       // Sin internet: se muestra la última copia guardada en este aparato (solo para mirar).
       try {
         const g = JSON.parse(localStorage.getItem("astra-copia") ?? "null");
-        if (g?.e) { setE({ ...g.e, afuera: g.e.afuera ?? [], conPin: new Set(g.e.conPin) }); setYo((g.e.personas as Persona[]).find((p) => p.user_id === g.uid) ?? null); setEnLinea(false); setError(null); return; }
+        if (g?.v === COPIA_VERSION && g?.e) { setE({ ...g.e, afuera: g.e.afuera ?? [], conPin: new Set(g.e.conPin) }); setYo((g.e.personas as Persona[]).find((p) => p.user_id === g.uid) ?? null); setEnLinea(false); setError(null); return; }
       } catch { /* copia dañada */ }
       setError(err instanceof Error ? err.message : "No se pudo cargar");
     } finally {

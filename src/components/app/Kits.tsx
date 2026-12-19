@@ -66,7 +66,7 @@ function FormKit({ kit, onCerrar }: { kit?: Kit; onCerrar: () => void }) {
         <div className="pila" style={{ gap: 8 }}>
           {items.map((i, n) => { const p = api.producto.get(i.producto); return (
             <div key={i.producto} className="fila junto" style={{ flexWrap: "nowrap" }}><span style={{ flex: 1, fontWeight: 600 }}>{p?.nombre}</span><div style={{ width: 150 }}><Cantidad valor={i.cantidad} onCambio={(v) => setItems(items.map((x, j) => (j === n ? { ...x, cantidad: v } : x)))} /></div><button className="btn-icono" aria-label="Quitar" onClick={() => setItems(items.filter((_, j) => j !== n))}><Icono n="cerrar" s={18} /></button></div>); })}
-          <select value={agregar} onChange={(e) => { const c = e.target.value; if (c) { setItems([...items, { producto: c, cantidad: 1 }]); setAgregar(""); } }}>
+          <select aria-label="Agregar producto al kit" value={agregar} onChange={(e) => { const c = e.target.value; if (c) { setItems([...items, { producto: c, cantidad: 1 }]); setAgregar(""); } }}>
             <option value="">+ Agregar producto…</option>{api.productos.filter((p) => p.activo && p.tipo_bien !== "activo" && !items.some((i) => i.producto === p.codigo)).map((p) => <option key={p.codigo} value={p.codigo}>{p.nombre}</option>)}
           </select>
         </div>

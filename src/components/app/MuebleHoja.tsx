@@ -203,7 +203,7 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
       pie={puede && vista === "contenido" ? (c.fuera_desde ? <button className="btn" onClick={() => operar({ tipo: "caja-volver", cajaId: c.id })}>Ya volvió</button> : <button className="btn" onClick={() => operar({ tipo: "caja-llevar", cajaId: c.id })}><Icono n="prestamos" s={18} />Llevarme la caja</button>) : undefined}>
       <div className="caja-cab">
         {c.foto_url ? // eslint-disable-next-line @next/next/no-img-element
-<img src={c.foto_url} alt="" className="caja-foto" /> : <CajaIso color={c.color} tipo={c.tipo} tam={84} fuera={!!c.fuera_desde} />}
+<img src={c.foto_url} alt="" width={84} height={84} className="caja-foto" /> : <CajaIso color={c.color} tipo={c.tipo} tam={84} fuera={!!c.fuera_desde} />}
         <div>
           {c.fuera_desde ? <Insignia tono="aviso" icono="reloj">Afuera con {c.fuera_con} · {hace(c.fuera_desde)}</Insignia> : <Insignia tono="ok" icono="check">En su lugar</Insignia>}
           <p className="sub" style={{ margin: "8px 0 0" }}>{api.lugarTexto(c.mueble_id, c.lado, c.nivel, c.posicion)}</p>
@@ -276,7 +276,7 @@ export function PonerAqui({ m, lado, nivel, pos, caja, soloProducto, onCerrar }:
       {!soloProducto && <Segmentado etiqueta="Qué pones" valor={modo} onCambio={setModo} opciones={[{ v: "producto", l: "Un producto" }, { v: "caja", l: "Una caja nueva" }]} />}
       {modo === "producto" ? (
         <>
-          <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca el producto" autoFocus /></div>
+          <div className="campo-buscar"><Icono n="buscar" s={18} /><input aria-label="Buscar producto" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca el producto" autoFocus /></div>
           <div className="lugares" style={{ maxHeight: 260, overflowY: "auto" }}>{lista.map((p) => <button key={p.codigo} type="button" className={sel === p.codigo ? "on" : ""} onClick={() => setSel(p.codigo)}><span><IconoProducto p={p} tam={28} />{p.nombre}</span><small>{p.codigo}</small></button>)}</div>
           <Campo etiqueta="Cuántos hay"><Cantidad valor={cant} onCambio={setCant} grande /></Campo>
         </>
