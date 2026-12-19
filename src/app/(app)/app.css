@@ -379,6 +379,42 @@
 .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 64px; }
 .firmas span { display: block; border-top: 1.5px solid #111; }
 .firmas small { color: #555; }
+.acta { font-family: inherit; }
+.acta-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 14px; border-bottom: 3px solid; border-image: linear-gradient(90deg, #d52b1e 33.3%, #f4cd00 33.3% 66.6%, #007934 66.6%) 1; }
+.acta-cab small { display: block; font-size: 11px; letter-spacing: .12em; font-weight: 700; color: #2f6bff; }
+.acta-cab h3 { margin: 2px 0 0; font-size: 22px; color: #0d1530; }
+.acta-num { text-align: right; }
+.acta-num b { display: block; font-size: 16px; color: #0d1530; }
+.acta-num small { color: #5a6380; letter-spacing: 0; font-weight: 400; }
+.acta-texto { color: #333; }
+.acta-partes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.acta-partes > div { background: #f3f5fa; border: 1px solid #dde2ee; border-radius: 10px; padding: 12px 14px; }
+.acta-partes small { font-size: 11px; letter-spacing: .12em; font-weight: 700; color: #2f6bff; }
+.acta-partes dl { grid-template-columns: 96px 1fr; gap: 6px 10px; margin: 8px 0 0; }
+.acta-partes dt { font-size: 13px; }
+.acta-partes dd { font-size: 14px; color: #0d1530; overflow-wrap: anywhere; }
+.linea-llenar { border-bottom: 1px solid #b4bccd; min-height: 18px; }
+.acta-tabla { width: 100%; border-collapse: collapse; font-size: 13px; color: #0d1530; }
+.acta-tabla th { background: #e6eeff; color: #5a6380; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; text-align: left; padding: 7px 8px; }
+.acta-tabla td { padding: 7px 8px; border-bottom: 1px solid #dde2ee; }
+.acta-tabla td small { color: #5a6380; }
+.acta-tabla td:nth-child(4), .acta-tabla th:nth-child(4) { text-align: right; font-weight: 700; }
+.acta-plazo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 8px; }
+.acta-plazo > div { border: 1px solid #dde2ee; border-radius: 10px; padding: 8px 12px; }
+.acta-plazo .clave { border: 1.5px solid #2f6bff; }
+.acta-plazo small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5a6380; font-weight: 700; }
+.acta-plazo b { color: #0d1530; font-size: 14px; }
+.acta-plazo .clave b { color: #2f6bff; }
+.acta-cond { list-style: decimal; margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.55; color: #333; }
+.firmas.tres { grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 54px; }
+.firmas.tres small { display: block; margin-top: 4px; font-size: 10px; letter-spacing: .1em; font-weight: 700; }
+.firmas.tres b { display: block; font-size: 13px; color: #0d1530; }
+@media (max-width: 640px) {
+  .acta { padding: 16px; }
+  .acta-cab { flex-direction: column; } .acta-num { text-align: left; }
+  .acta-partes, .acta-plazo { grid-template-columns: 1fr; }
+  .firmas.tres { grid-template-columns: 1fr; gap: 40px; }
+}
 @media print {
   .hoja-fondo { position: static !important; background: none !important; backdrop-filter: none !important; display: block !important; }
   .hoja { width: auto !important; height: auto !important; max-height: none !important; box-shadow: none !important; animation: none !important; }

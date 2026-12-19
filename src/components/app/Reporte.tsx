@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
 import type { Movimiento } from "@/lib/tipos";
-import { bs, csv, descargar, fechaCorta, hoyISO, plural } from "@/lib/util";
+import { bs, fechaCorta, hoyISO, plural } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
 import { Vacio } from "./ui";
 import { pdfReporte } from "@/lib/pdf";
@@ -58,10 +58,6 @@ export function Reporte() {
   }, [api, desde, hasta]);
 
   const maxArea = Math.max(1, ...r.areas.map((a) => a.n));
-  const excel = () => descargar(`reporte-astra-${mes}.csv`, csv([
-    ["Fecha", "Tipo", "Producto", "Cantidad", "Para", "Área", "Para qué", "Costo unitario", "Total Bs"],
-    ...r.movs.map((m) => { const p = r.prodDe(m); const cu = p ? api.costo(p) : 0; return [m.creado_en.slice(0, 10), m.tipo, p?.nombre ?? "", m.cantidad, m.para ?? "", m.rama ? api.rama.get(m.rama)?.nombre ?? m.rama : "", m.uso ?? "", cu || "", cu ? (cu * m.cantidad).toFixed(2) : ""]; }),
-  ]));
 
   const bajarPdf = async () => {
     setArmando(true); setError("");
@@ -104,7 +100,6 @@ export function Reporte() {
       <div className="barra-filtros no-imprimir">
         <label className="fila junto"><span className="rotulo">Mes</span><input type="month" value={mes} max={hoyISO().slice(0, 7)} onChange={(e) => e.target.value && setMes(e.target.value)} className="campo" style={{ width: 190 }} aria-label="Mes del reporte" /></label>
         <div className="fila junto">
-          <button className="btn sec" onClick={excel}><Icono n="descargar" s={18} />Excel</button>
           <button className="btn sec" onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir</button>
           <button className="btn" onClick={bajarPdf} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : "Descargar PDF"}</button>
         </div>
