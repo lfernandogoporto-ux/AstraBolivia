@@ -49,7 +49,7 @@ export function Prestamos() {
     <div className="pagina">
       <div className="barra-filtros">
         <Segmentado etiqueta="Qué ver" valor={vista} onCambio={setVista} opciones={[{ v: "abiertos", l: `Afuera (${api.abiertos.length})` }, { v: "atrasados", l: "Atrasados", n: api.atrasados.length }, { v: "historial", l: "Historial" }]} />
-        <div className="fila junto" style={{ flex: 1, justifyContent: "flex-end" }}>
+        <div className="fila junto" style={{ flex: "1 1 320px", justifyContent: "flex-end" }}>
           <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Persona, material o institución" aria-label="Buscar préstamos" /></div>
           <button className="btn sec" onClick={exportar}><Icono n="descargar" s={18} />Excel</button>
         </div>

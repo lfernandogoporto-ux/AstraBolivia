@@ -326,10 +326,16 @@
 
 /* ---------- inventario ---------- */
 .barra-filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.campo-buscar { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; max-width: 520px; height: 46px; padding: 0 14px; border-radius: 14px; background: #fff; border: 1px solid var(--linea); color: var(--suave); transition: border-color var(--rapido), box-shadow var(--rapido); }
+.campo-buscar { display: flex; align-items: center; gap: 10px; flex: 1; min-width: min(240px, 100%); max-width: 520px; height: 46px; padding: 0 14px; border-radius: 14px; background: #fff; border: 1px solid var(--linea); color: var(--suave); transition: border-color var(--rapido), box-shadow var(--rapido); }
 .campo-buscar:focus-within { border-color: var(--orbita); box-shadow: 0 0 0 4px rgba(47, 107, 255, .16); }
 .campo-buscar input { border: 0 !important; box-shadow: none !important; height: 44px !important; padding: 0 !important; background: transparent !important; flex: 1; }
 .filtros { display: flex; flex-direction: column; gap: 10px; }
+.btn-filtros { display: none; }
+.cuenta-filtros { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--orbita); color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
+@media (max-width: 719px) {
+  .btn-filtros { display: inline-flex; }
+  .filtros:not(.abiertos) { display: none; }
+}
 .filtro-cat { width: auto !important; min-width: 190px; height: 38px !important; border-radius: 999px !important; }
 .tarjeta.sin-relleno { padding: 0; overflow: hidden; }
 .tabla-envoltura { overflow-x: auto; }
@@ -414,6 +420,8 @@
 
 /* ---------- cuarto ---------- */
 .cuarto-cab { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cuarto-titulo { flex: 1 1 220px; min-width: 0; }
+.cuarto-titulo h2 { font-size: 26px; overflow-wrap: anywhere; }
 .cuarto-ficha.chica { display: inline-grid; width: 34px; height: 34px; border-radius: 10px; font-size: 16px; vertical-align: middle; margin-right: 6px; }
 .aviso-diseno { display: flex; gap: 10px; align-items: center; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--info-fondo); color: #1d4fd6; font-size: 14.5px; }
 .sala-tarjeta { padding: 16px; }
@@ -957,7 +965,7 @@ body:has(.fondo-espacio.claro) .v3d-caja { background: radial-gradient(ellipse a
 .est-bajo .vit-cant b { color: var(--aviso); }
 .est-agotado .vit-cant b { color: var(--senal); }
 .vit-lugares { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-width: 0; }
-.vit-lugar { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 26px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--linea); background: var(--tiza); color: var(--tinta); font: 600 12px/1 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vit-lugar { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--linea); background: var(--tiza); color: var(--tinta); font: 600 12px/1 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button.vit-lugar { cursor: pointer; transition: border-color var(--rapido), color var(--rapido); }
 button.vit-lugar:hover { border-color: var(--orbita); color: var(--orbita); }
 .vit-lugar svg { flex: none; color: var(--orbita); }
@@ -980,7 +988,11 @@ button.vit-lugar:hover { border-color: var(--orbita); color: var(--orbita); }
   .vit-cuerpo { padding: 10px 10px 2px; }
   .vit-cuerpo h3 { font-size: 14.5px; }
   .vit-cant b { font-size: 20px; }
-  .vit-pie { flex-direction: column; gap: 6px; padding: 8px 10px 10px; }
+  /* celular: la acción principal arriba a todo el ancho; "Ver ficha" y el carrito abajo (botones de 40 px, fáciles de tocar) */
+  .vit-pie { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; padding: 8px 10px 10px; }
+  .vit-pie .btn { height: 40px; flex: none; padding: 0 8px; }
+  .vit-pie .btn:not(.sec) { grid-column: 1 / -1; order: -1; }
+  .vit-pie .btn.sec:not(.vit-carro):last-child { grid-column: 1 / -1; }
   .vitrina .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 2px; }
   .vitrina .chips-fila { flex-wrap: nowrap; min-width: 0; }
   .vitrina .fila-chips > * { min-width: 0; max-width: 100%; }
@@ -1000,7 +1012,11 @@ body:has(.fondo-espacio.oscuro) :is(.principal, .hoja, .kiosco) .ico-prod:not(.v
 }
 
 /* ---------- Reservas para cursos ---------- */
+.res-dias { display: grid; gap: 0 20px; align-items: start; }
+@media (min-width: 1100px) { .res-dias { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); } }
 .res-dia { display: grid; gap: 10px; margin-top: 18px; }
+.res-cab .sub { display: flex; align-items: flex-start; gap: 6px; }
+.res-cab .sub svg { flex-shrink: 0; margin-top: 3px; }
 .res-dia-t { display: flex; align-items: baseline; gap: 10px; font-size: 18px; margin: 0; }
 .res-dia-t svg { align-self: center; color: var(--orbita); }
 .res-dia-t small { font: 500 13.5px var(--font-redhat, inherit); color: var(--suave); }
@@ -1040,7 +1056,7 @@ body:has(.fondo-espacio.oscuro) :is(.principal, .hoja, .kiosco) .ico-prod:not(.v
 @keyframes carrito-entra { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 @media (max-width: 640px) {
   .carrito-flotante { bottom: calc(86px + env(safe-area-inset-bottom)); right: 14px; height: 48px; padding: 0 14px; }
-  .vit-pie .vit-carro { width: 100%; }
+  .vit-pie .vit-carro { width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .carrito-flotante { animation: none; } }
 /* Cantidad compacta dentro de listas (reservas y carrito) */

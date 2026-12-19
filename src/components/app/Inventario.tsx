@@ -28,6 +28,7 @@ export function Inventario() {
   const [nuevo, setNuevo] = useState(false);
   const [vista, setVista] = useState<"tienda" | "lista">("tienda");
   const [orden, setOrden] = useState<Orden>("nombre");
+  const [verFiltros, setVerFiltros] = useState(false);
   const abierto = sp.get("p");
   const esStaff = api.puede("admin", "directivo", "staff");
 
@@ -53,6 +54,7 @@ export function Inventario() {
     });
   }, [api, q, cat, tipo, rama, estado]);
 
+  const activos = [estado, tipo, rama, cat].filter(Boolean).length;
   const contar = (f: (p: Producto) => boolean) => api.productos.filter((p) => p.activo && f(p)).length;
   const tarjetas = useMemo(() => ordenar(itemsDe(api, lista), orden), [api, lista, orden]);
   const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
@@ -72,10 +74,13 @@ export function Inventario() {
           <button className="btn sec" onClick={exportar}><Icono n="descargar" s={18} />Excel</button>
           {esStaff && <Link className="btn sec" href="/ajustes#importar"><Icono n="descargar" s={18} />Importar</Link>}
           {esStaff && <button className="btn" onClick={() => setNuevo(true)}><Icono n="mas" s={18} />Nuevo</button>}
+          <button type="button" className="btn sec btn-filtros" aria-expanded={verFiltros} aria-controls="filtros-inv" onClick={() => setVerFiltros((v) => !v)}>
+            <Icono n="filtro" s={18} />Filtros{activos > 0 && <span className="cuenta-filtros">{activos}</span>}
+          </button>
         </div>
       </div>
 
-      <div className="filtros">
+      <div id="filtros-inv" className={`filtros${verFiltros ? " abiertos" : ""}`}>
         <Chips rotulo="Cuánto queda" valor={estado} onCambio={(v) => setEstado(estado === v ? "" : v)} opciones={[
           { v: "agotado", l: "Agotado", ayuda: "No queda ninguno", n: contar((p) => api.estado(p) === "agotado"), tono: "alerta" }, { v: "bajo", l: "Poco", ayuda: "Queda menos del mínimo que definiste", n: contar((p) => api.estado(p) === "bajo") }, { v: "ok", l: "Bien", ayuda: "Hay suficiente", n: contar((p) => api.estado(p) === "ok") }]} />
         <Chips rotulo="Qué clase de cosa es" valor={tipo} onCambio={(v) => setTipo(tipo === v ? "" : v)} opciones={(Object.keys(TIPOS) as TipoBien[]).map((k) => ({ v: k, l: TIPOS[k], ayuda: AYUDA_TIPO[k] }))} />
@@ -135,13 +140,16 @@ export function FichaProducto({ codigo, onCerrar }: { codigo: string; onCerrar: 
   const esStaff = api.puede("admin", "directivo", "staff");
   if (!sel) return null;
   const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
+  const nada = api.enCasa(sel) <= 0; // agotado o todo prestado: no se puede sacar ni prestar
+  const accion = sel.tipo_bien === "consumible" ? "sacar" : "prestar";
   return (
     <>
       <Hoja abierta onCerrar={onCerrar} titulo={sel.nombre} sub={`${sel.codigo} · ${nombreSub(sel.subcategoria)}`} ancha
         pie={api.puede("admin", "directivo", "staff", "mentor") ? <>
-          {sel.tipo_bien === "activo" ? <button className="btn" onClick={() => operar({ tipo: "prestar", producto: sel.codigo })}>Prestar</button> : <>
-            <button className="btn" onClick={() => operar({ tipo: sel.tipo_bien === "reutilizable" ? "prestar" : "sacar", producto: sel.codigo })}>{sel.tipo_bien === "reutilizable" ? "Prestar" : "Sacar"}</button>
-            {esStaff && <button className="btn sec" onClick={() => operar({ tipo: "reponer", producto: sel.codigo })}>Reponer</button>}</>}
+          <button className="btn" disabled={nada} title={nada ? "No queda ninguno en casa" : undefined} onClick={() => operar({ tipo: accion, producto: sel.codigo })}>
+            {nada ? "No queda en casa" : accion === "sacar" ? "Sacar" : "Prestar"}
+          </button>
+          {sel.tipo_bien !== "activo" && esStaff && <button className="btn sec" onClick={() => operar({ tipo: "reponer", producto: sel.codigo })}>Reponer</button>}
         </> : undefined}>
         <Detalle p={sel} onEditar={() => setEditar(sel)} />
       </Hoja>
