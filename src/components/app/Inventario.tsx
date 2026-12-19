@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useDatos, type EstadoStock } from "@/lib/datos";
-import { bs, csv, descargar, fechaCorta, hace, plano, plural } from "@/lib/util";
+import { bs, fechaCorta, fechaDocumento, hace, hoyISO, plano, plural } from "@/lib/util";
+import { pdfInventario } from "@/lib/pdf";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
@@ -29,6 +30,7 @@ export function Inventario() {
   const [vista, setVista] = useState<"tienda" | "lista">("tienda");
   const [orden, setOrden] = useState<Orden>("nombre");
   const [verFiltros, setVerFiltros] = useState(false);
+  const [armando, setArmando] = useState(false);
   const abierto = sp.get("p");
   const esStaff = api.puede("admin", "directivo", "staff");
 
@@ -59,19 +61,30 @@ export function Inventario() {
   const tarjetas = useMemo(() => ordenar(itemsDe(api, lista), orden), [api, lista, orden]);
   const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
 
-  const exportar = () => descargar("inventario-astra.csv", csv([
-    ["Código", "Producto", "Especificación", "Categoría", "Tipo", "En casa", "Afuera", "Mínimo", "Unidad", "Estado", "Dónde"],
-    ...lista.map((p) => [p.codigo, p.nombre, p.especificacion, nombreSub(p.subcategoria), TIPOS[p.tipo_bien], api.enCasa(p), api.fuera(p), p.stock_minimo, p.unidad, api.estado(p),
-      p.tipo_bien === "activo" ? (api.activosDeProducto.get(p.codigo) ?? []).map((a) => api.lugarTexto(a.mueble_id)).join(" | ") : (api.stockDeProducto.get(p.codigo) ?? []).map((s) => api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)).join(" | ")]),
-  ]));
-
+  const exportar = async () => {
+    setArmando(true);
+    try {
+      const donde = (p: Producto) => p.tipo_bien === "activo"
+        ? [...new Set((api.activosDeProducto.get(p.codigo) ?? []).map((a) => api.lugarTexto(a.mueble_id)))].join(", ")
+        : (api.stockDeProducto.get(p.codigo) ?? []).map((s) => api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)).join(", ");
+      const filtros = [q.trim() && `«${q.trim()}»`, cat, tipo && TIPOS[tipo as TipoBien], rama && (api.rama.get(rama)?.nombre ?? rama), estado && ({ ok: "bien", bajo: "queda poco", agotado: "agotado" } as Record<string, string>)[estado]].filter(Boolean);
+      const orden = [...lista].sort((a, b) => a.codigo.localeCompare(b.codigo));
+      await pdfInventario({
+        hoy: fechaDocumento(hoyISO()),
+        filtro: filtros.length ? `Filtrado por: ${filtros.join(", ")}` : "Todo el inventario",
+        resumen: { productos: lista.length, agotados: lista.filter((p) => api.estado(p) === "agotado").length, poco: lista.filter((p) => api.estado(p) === "bajo").length,
+          valor: esStaff ? bs(lista.reduce((n, p) => n + api.costo(p) * (api.enCasa(p) + api.fuera(p)), 0)) : undefined },
+        filas: orden.map((p) => ({ codigo: p.codigo, nombre: p.nombre, categoria: nombreSub(p.subcategoria), enCasa: `${api.enCasa(p)} ${p.unidad}`, afuera: api.fuera(p), minimo: p.stock_minimo, estado: api.estado(p), donde: donde(p) })),
+      }, `inventario-astra-${hoyISO()}.pdf`);
+    } finally { setArmando(false); }
+  };
   return (
     <div className="pagina">
       <div className="barra-filtros">
         <div className="campo-buscar"><Icono n="buscar" s={18} /><input id="buscar-inv" type="search" placeholder="Buscar por nombre, código o descripción" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar en el inventario" /></div>
         <div className="fila junto">
           <Segmentado etiqueta="Cómo ver" valor={vista} onCambio={setVista} opciones={[{ v: "tienda", l: <><Icono n="tienda" s={16} />Tienda</> }, { v: "lista", l: <><Icono n="lista" s={16} />Lista</> }]} />
-          <button className="btn sec" onClick={exportar}><Icono n="descargar" s={18} />Excel</button>
+          <button className="btn sec" onClick={() => void exportar()} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando…" : "PDF"}</button>
           {esStaff && <Link className="btn sec" href="/ajustes#importar"><Icono n="descargar" s={18} />Importar</Link>}
           {esStaff && <button className="btn" onClick={() => setNuevo(true)}><Icono n="mas" s={18} />Nuevo</button>}
           <button type="button" className="btn sec btn-filtros" aria-expanded={verFiltros} aria-controls="filtros-inv" onClick={() => setVerFiltros((v) => !v)}>

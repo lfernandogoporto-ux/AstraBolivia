@@ -19,6 +19,12 @@ export function fechaCorta(iso: string | null | undefined) {
   return new Intl.DateTimeFormat("es-BO", { day: "numeric", month: "short", timeZone: ZONA }).format(d).replace(".", "");
 }
 
+/** "19 de diciembre de 2026" (con el día de la semana si se pide), para documentos. */
+export function fechaDocumento(iso: string, conDia = false) {
+  const d = new Date(iso.length <= 10 ? iso + "T12:00:00" : iso);
+  return new Intl.DateTimeFormat("es-BO", { ...(conDia ? { weekday: "long" as const } : {}), day: "numeric", month: "long", year: "numeric", timeZone: ZONA }).format(d);
+}
+
 export function fechaLarga(iso: string) {
   const d = new Date(iso.length <= 10 ? iso + "T12:00:00" : iso);
   return new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long", timeZone: ZONA }).format(d);
