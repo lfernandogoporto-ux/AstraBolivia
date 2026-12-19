@@ -85,7 +85,7 @@ function SelectorPersona({ valor, onCambio, texto, onTexto }: { valor: string; o
         {gente.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         <option value="__otra">Alguien que no está en la lista</option>
       </select>
-      {valor === "__otra" && <input type="text" placeholder="Nombre de quien lo lleva" value={texto} onChange={(e) => onTexto(e.target.value)} autoFocus />}
+      {valor === "__otra" && <input aria-label="Nombre de quien lo lleva" autoComplete="off" type="text" placeholder="Nombre de quien lo lleva…" value={texto} onChange={(e) => onTexto(e.target.value)} autoFocus />}
     </div>
   );
 }

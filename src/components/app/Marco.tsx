@@ -12,6 +12,7 @@ import { Buscador } from "./Buscador";
 import { Escaner } from "./Escaner";
 import { ProveedorOperar } from "./Operar";
 import { ROLES, type Rol } from "@/lib/tipos";
+import { ponerTema, useTema } from "@/lib/tema";
 
 interface Enlace { href: string; texto: string; icono: NombreIcono; roles?: Rol[] }
 const ENLACES: Enlace[] = [
@@ -45,6 +46,9 @@ function Casco({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [buscando, setBuscando] = useState(false);
   const [mas, setMas] = useState(false);
+  const tema = useTema();
+  const otroTema = tema === "oscuro" ? "claro" : "oscuro";
+  useEffect(() => { if (!mas) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMas(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [mas]);
   const [escaneando, setEscaneando] = useState(false);
   const cola = useSyncExternalStore(alCambiarCola, pendientes, () => 0);
 
@@ -102,6 +106,7 @@ function Casco({ children }: { children: ReactNode }) {
 
   return (
     <div className="app">
+      <a href="#contenido" className="saltar">Saltar al contenido</a>
       <aside className="riel" aria-label="Menú principal">
         <div className="riel-logo"><Image src="/logo-astra.webp" alt="ASTRA" width={30} height={30} priority /></div>
         <nav>
@@ -130,12 +135,13 @@ function Casco({ children }: { children: ReactNode }) {
           <div className="acciones">
             {!enLinea && <span className="estado-red"><Icono n="sinred" s={15} />Sin internet{cola > 0 ? ` · ${cola} en espera` : ""}</span>}
             {enLinea && cola > 0 && <span className="estado-red">Enviando {cola}…</span>}
+            <button type="button" className="btn-icono tema-boton" onClick={() => ponerTema(otroTema)} aria-label={tema === "oscuro" ? "Cambiar a fondo claro" : "Cambiar a fondo oscuro"} title={tema === "oscuro" ? "Fondo claro" : "Fondo oscuro"}><Icono n={tema === "oscuro" ? "sol" : "luna"} s={22} /></button>
             <button type="button" className="btn-icono" onClick={() => setEscaneando(true)} aria-label="Escanear etiqueta QR"><Icono n="etiquetas" s={22} /></button>
             <button type="button" className="buscador-boton" onClick={() => setBuscando(true)} aria-label="Buscar"><Icono n="buscar" s={18} /><span>¿Qué buscas?</span><kbd>Ctrl K</kbd></button>
           </div>
         </header>
         {cargando && <div className="pagina"><Esqueleto filas={5} /></div>}
-        <div hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</div>
+        <main id="contenido" tabIndex={-1} hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</main>
       </div>
       {mas && (
         <div className="menu-mas-fondo" onClick={() => setMas(false)}>
@@ -145,6 +151,7 @@ function Casco({ children }: { children: ReactNode }) {
             <nav className="menu-mas-enlaces">
               {enlaces.slice(4).map((e) => <Link key={e.href} href={e.href} onClick={() => setMas(false)} aria-current={ruta.startsWith(e.href) ? "page" : undefined}><Icono n={e.icono} s={22} /><span>{e.texto}</span>{(contadores[e.href] ?? 0) > 0 && <b className="contador">{contadores[e.href]}</b>}</Link>)}
               <Link href="/cuenta/clave" onClick={() => setMas(false)}><Icono n="candado" s={22} /><span>Cambiar contraseña</span></Link>
+              <button type="button" onClick={() => ponerTema(otroTema)}><Icono n={tema === "oscuro" ? "sol" : "luna"} s={22} /><span>{tema === "oscuro" ? "Fondo claro" : "Fondo oscuro"}</span></button>
             </nav>
             <button type="button" className="btn sec menu-mas-salir" onClick={() => void salir()}><Icono n="salir" s={20} />Salir</button>
           </div>
