@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useDatos } from "@/lib/datos";
-import { diasEntre, fechaLarga, hace, hoyISO, plural, sumarDias } from "@/lib/util";
+import { bs, diasEntre, fechaLarga, hace, hoyISO, plural, sumarDias } from "@/lib/util";
 import { Icono, type NombreIcono } from "./iconos";
 import { Avatar, Insignia, Vacio } from "./ui";
 import { Barras, Chispa, Dona } from "./Graficos";
@@ -74,6 +74,14 @@ export function Panel() {
         <Link href="/prestamos" className={`kpi${api.atrasados.length ? " alerta" : ""}`}><small>Atrasadas</small><span className="cifra">{api.atrasados.length}</span><Chispa datos={d.salidas} color={api.atrasados.length ? "var(--senal)" : "var(--ok)"} /></Link>
         <Link href="/reponer" className={`kpi${d.agotados.length ? " alerta" : ""}`}><small>Por reponer</small><span className="cifra">{d.bajos.length + d.agotados.length}</span><Chispa datos={d.salidas} color="#d19012" /></Link>
       </div>
+
+      {esStaff && api.valorInventario > 0 && (
+        <section className="dinero-fila" aria-label="Dinero">
+          <Link href="/inventario" className="dinero"><small><Icono n="dinero" s={16} />Vale lo que hay</small><b className="cifra">{bs(api.valorInventario)}</b><span className="sub">todo el inventario, a precio de compra</span></Link>
+          <Link href="/reporte" className="dinero"><small><Icono n="reporte" s={16} />Gastado este mes</small><b className="cifra">{bs(api.gastoEntre(hoy.slice(0, 8) + "01", hoy))}</b><span className="sub">ver reporte del mes</span></Link>
+          <Link href="/reponer" className="dinero"><small><Icono n="reponer" s={16} />Reponer costaría</small><b className="cifra">{bs(api.costoReponer)}</b><span className="sub">{plural(d.bajos.length + d.agotados.length, "producto", "productos")} por reponer</span></Link>
+        </section>
+      )}
 
       <div className="rejilla-2">
         <section className="tarjeta" aria-labelledby="h-atender">

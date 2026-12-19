@@ -11,6 +11,8 @@ import { Avatar, ProveedorAvisos, useAviso, Esqueleto } from "./ui";
 import { Buscador } from "./Buscador";
 import { Escaner } from "./Escaner";
 import { ProveedorOperar } from "./Operar";
+import { ProveedorCarrito } from "./Carrito";
+import { Campana } from "./Notificaciones";
 import { ROLES, type Rol } from "@/lib/tipos";
 import { ponerTema, useTema } from "@/lib/tema";
 
@@ -20,8 +22,10 @@ const ENLACES: Enlace[] = [
   { href: "/plano", texto: "Plano", icono: "plano" },
   { href: "/inventario", texto: "Inventario", icono: "inventario" },
   { href: "/prestamos", texto: "Préstamos", icono: "prestamos" },
+  { href: "/reservas", texto: "Reservas", icono: "calendario" },
   { href: "/reponer", texto: "Reponer", icono: "reponer", roles: ["admin", "directivo", "staff"] },
   { href: "/kits", texto: "Kits", icono: "kits" },
+  { href: "/reporte", texto: "Reporte", icono: "reporte", roles: ["admin", "directivo", "staff"] },
   { href: "/etiquetas", texto: "Etiquetas", icono: "etiquetas", roles: ["admin", "directivo", "staff"] },
   { href: "/personas", texto: "Personas", icono: "personas", roles: ["admin", "directivo"] },
   { href: "/ajustes", texto: "Ajustes", icono: "ajustes", roles: ["admin", "directivo", "staff"] },
@@ -32,7 +36,7 @@ export function Marco({ children }: { children: ReactNode }) {
     <ProveedorDatos>
       <ProveedorAvisos>
         <ProveedorOperar>
-          <Casco>{children}</Casco>
+          <ProveedorCarrito><Casco>{children}</Casco></ProveedorCarrito>
         </ProveedorOperar>
       </ProveedorAvisos>
     </ProveedorDatos>
@@ -135,6 +139,7 @@ function Casco({ children }: { children: ReactNode }) {
           <div className="acciones">
             {!enLinea && <span className="estado-red"><Icono n="sinred" s={15} />Sin internet{cola > 0 ? ` · ${cola} en espera` : ""}</span>}
             {enLinea && cola > 0 && <span className="estado-red">Enviando {cola}…</span>}
+            <Campana />
             <button type="button" className="btn-icono tema-boton" onClick={() => ponerTema(otroTema)} aria-label={tema === "oscuro" ? "Cambiar a fondo claro" : "Cambiar a fondo oscuro"} title={tema === "oscuro" ? "Fondo claro" : "Fondo oscuro"}><Icono n={tema === "oscuro" ? "sol" : "luna"} s={22} /></button>
             <button type="button" className="btn-icono" onClick={() => setEscaneando(true)} aria-label="Escanear etiqueta QR"><Icono n="etiquetas" s={22} /></button>
             <button type="button" className="buscador-boton" onClick={() => setBuscando(true)} aria-label="Buscar"><Icono n="buscar" s={18} /><span>¿Qué buscas?</span><kbd>Ctrl K</kbd></button>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useDatos, type EstadoStock } from "@/lib/datos";
-import { csv, descargar, fechaCorta, hace, plano, plural } from "@/lib/util";
+import { bs, csv, descargar, fechaCorta, hace, plano, plural } from "@/lib/util";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
@@ -150,13 +150,49 @@ export function FichaProducto({ codigo, onCerrar }: { codigo: string; onCerrar: 
   );
 }
 
+/** Costo, valor de lo que hay y cómo cambió el precio en cada compra. */
+function Precios({ p }: { p: Producto }) {
+  const { api } = useDatos();
+  const cu = api.costo(p);
+  const compras = api.comprasDe.get(p.codigo) ?? [];
+  if (!cu && !compras.length) return <div className="datos-fila"><span>Costo de cada uno</span><b className="sub">Sin precio todavía{api.puede("admin", "directivo") ? " · ponlo en Editar ficha" : ""}</b></div>;
+  const gastado = compras.reduce((n, c) => n + c.total, 0);
+  return (
+    <section className="precios">
+      <div className="precios-kpis">
+        <div><small>Cada uno</small><b className="cifra">{bs(cu)}</b></div>
+        <div><small>Vale lo que hay</small><b className="cifra">{bs(cu * api.total(p))}</b></div>
+        {compras.length > 0 && <div><small>Gastado en compras</small><b className="cifra">{bs(gastado)}</b></div>}
+      </div>
+      {compras.length > 0 && (
+        <>
+          <h3 className="sec-t">Compras y precios</h3>
+          <ul className="precios-lista">
+            {compras.slice(0, 6).map((c, i) => {
+              const ant = compras[i + 1];
+              const dif = ant ? c.costo_unitario - ant.costo_unitario : 0;
+              return (
+                <li key={c.id}>
+                  <span className="sub">{fechaCorta(c.creado_en)}</span>
+                  <span>{c.cantidad} × {bs(c.costo_unitario)}{c.nota ? <small className="sub"> · {c.nota}</small> : null}</span>
+                  {dif !== 0 ? <span className={`precio-cambio ${dif > 0 ? "sube" : "baja"}`}>{dif > 0 ? "▲" : "▼"} {bs(Math.abs(dif))}</span> : <span />}
+                  <b className="cifra">{bs(c.total)}</b>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Detalle({ p, onEditar }: { p: Producto; onEditar: () => void }) {
   const { api } = useDatos();
   const operar = useOperar();
   const esStaff = api.puede("admin", "directivo", "staff");
   const filas = (api.stockDeProducto.get(p.codigo) ?? []).slice().sort((a, b) => b.cantidad - a.cantidad);
   const act = api.activosDeProducto.get(p.codigo) ?? [];
-  const costo = api.costos.find((c) => c.producto === p.codigo);
   const hist = api.movimientos.filter((m) => {
     if (m.activo) return api.activo.get(m.activo)?.producto === p.codigo;
     return m.stock_id ? api.stockPorId.get(m.stock_id)?.producto === p.codigo : false;
@@ -174,7 +210,7 @@ function Detalle({ p, onEditar }: { p: Producto; onEditar: () => void }) {
       {p.especificacion && <p style={{ margin: 0 }}>{p.especificacion}</p>}
       <div className="datos-fila"><span>Tipo</span><b>{TIPOS[p.tipo_bien]}</b></div>
       {p.rama && <div className="datos-fila"><span>Área</span><b>{api.rama.get(p.rama)?.nombre ?? p.rama}</b></div>}
-      {costo?.costo_referencia != null && api.puede("admin", "directivo") && <div className="datos-fila"><span>Costo de referencia</span><b>Bs {Number(costo.costo_referencia).toFixed(2)}</b></div>}
+      {esStaff && <Precios p={p} />}
 
       <section>
         <h3 className="sec-t">{p.tipo_bien === "activo" ? "Unidades" : "Dónde está"}</h3>

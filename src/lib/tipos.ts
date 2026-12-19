@@ -68,6 +68,14 @@ export interface Aviso {
 export interface Kit { id: string; nombre: string; descripcion: string | null; rama: string | null; activo: boolean }
 export interface KitItem { kit_id: string; producto: string; cantidad: number }
 
+export interface Reserva {
+  id: string; titulo: string; fecha: string; hora_inicio: string | null; hora_fin: string | null; rama: string | null;
+  ambiente: string | null; persona_id: string | null; presta: boolean; notas: string | null;
+  estado: "apartada" | "entregada" | "cancelada"; creado_por: string | null; creado_en: string; entregada_en: string | null; ejemplo: boolean;
+}
+export interface Compra { id: number; producto: string; cantidad: number; costo_unitario: number; total: number; nota: string | null; hizo: string | null; creado_en: string }
+export interface ReservaItem { reserva_id: string; producto: string; cantidad: number }
+
 export interface MovimientoCaja {
   id: number; caja_id: string; tipo: "sale" | "vuelve" | "mueve"; hizo: string; para: string | null;
   vuelve_el: string | null; desde_mueble: string | null; hacia_mueble: string | null; creado_en: string;
