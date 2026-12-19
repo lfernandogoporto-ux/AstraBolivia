@@ -1,19 +1,23 @@
 "use client";
 
-// Reporte del mes: qué salió, para qué área, cuánto se gastó y cuánto vale lo que hay. Se imprime o se guarda como PDF.
+// Reporte del mes: qué salió, para qué área, cuánto se gastó y cuánto vale lo que hay. Se imprime o se descarga como PDF.
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
 import type { Movimiento } from "@/lib/tipos";
 import { bs, csv, descargar, fechaCorta, hoyISO, plural } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
 import { Vacio } from "./ui";
+import { pdfReporte } from "@/lib/pdf";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const TIPOS: Record<string, string> = { salida: "Salida", prestamo: "Préstamo", devolucion: "Devolución", entrada: "Entrada", baja: "Baja", ajuste: "Ajuste", traslado: "Traslado" };
 const finDeMes = (mes: string) => { const [a, m] = mes.split("-").map(Number); return new Date(a!, m!, 0, 12).toISOString().slice(0, 10); };
 
 export function Reporte() {
   const { api } = useDatos();
   const [mes, setMes] = useState(hoyISO().slice(0, 7));
+  const [armando, setArmando] = useState(false);
+  const [error, setError] = useState("");
   const desde = `${mes}-01`, hasta = finDeMes(mes);
   const nombreMes = `${MESES[Number(mes.slice(5)) - 1]} de ${mes.slice(0, 4)}`;
 
@@ -59,6 +63,41 @@ export function Reporte() {
     ...r.movs.map((m) => { const p = r.prodDe(m); const cu = p ? api.costo(p) : 0; return [m.creado_en.slice(0, 10), m.tipo, p?.nombre ?? "", m.cantidad, m.para ?? "", m.rama ? api.rama.get(m.rama)?.nombre ?? m.rama : "", m.uso ?? "", cu || "", cu ? (cu * m.cantidad).toFixed(2) : ""]; }),
   ]));
 
+  const bajarPdf = async () => {
+    setArmando(true); setError("");
+    try {
+      await pdfReporte({
+        titulo: `Reporte de ${nombreMes}`,
+        hecho: `Hecho el ${fechaCorta(hoyISO())} de ${hoyISO().slice(0, 4)}`,
+        dinero: [
+          { etiqueta: "Gastado en compras", valor: bs(r.gastado), nota: plural(r.compras.length, "compra anotada", "compras anotadas") },
+          { etiqueta: "Material gastado", valor: bs(r.consumido), nota: "lo que salió y no vuelve" },
+          { etiqueta: "Vale lo que hay hoy", valor: bs(api.valorInventario), nota: "a precio de compra" },
+          ...(r.perdido > 0 ? [{ etiqueta: "Dado de baja", valor: bs(r.perdido), nota: plural(r.bajas.length, "baja", "bajas") }] : []),
+        ],
+        numeros: [
+          { etiqueta: "salidas", valor: r.cuenta("salida") },
+          { etiqueta: "préstamos", valor: r.cuenta("prestamo") },
+          { etiqueta: "devoluciones", valor: r.cuenta("devolucion") },
+          { etiqueta: "entradas", valor: r.cuenta("entrada") },
+          { etiqueta: "préstamos atrasados", valor: r.atrasos, mal: r.atrasos > 0 },
+          { etiqueta: "cursos con reserva", valor: r.cursos.length },
+        ],
+        areas: r.areas.map((a) => ({ nombre: a.nombre, n: a.n, bs: a.bs > 0 ? bs(a.bs) : undefined })),
+        top: r.top.map(({ p, n }) => ({ nombre: p.nombre, codigo: p.codigo, n })),
+        quienes: r.quienes.map(([nombre, n]) => ({ nombre, n })),
+        compras: r.compras.map((c) => ({ fecha: fechaCorta(c.creado_en), producto: api.producto.get(c.producto)?.nombre ?? c.producto, detalle: `${c.cantidad} × ${bs(c.costo_unitario)}`, total: bs(c.total) })),
+        gastado: bs(r.gastado),
+        movimientos: [...r.movs].sort((a, b) => a.creado_en.localeCompare(b.creado_en)).map((m) => ({
+          fecha: fechaCorta(m.creado_en), tipo: TIPOS[m.tipo] ?? m.tipo, producto: r.prodDe(m)?.nombre ?? "—", cantidad: m.cantidad,
+          para: m.para ?? api.persona.get(m.hizo)?.nombre ?? "", area: m.rama ? api.rama.get(m.rama)?.nombre ?? m.rama : "",
+        })),
+        vacio: r.movs.length === 0 && r.compras.length === 0,
+      }, `reporte-astra-${mes}.pdf`);
+    } catch { setError("No se pudo armar el PDF. Prueba de nuevo."); }
+    setArmando(false);
+  };
+
   if (!api.puede("admin", "directivo", "staff")) return <div className="pagina"><Vacio icono="candado" titulo="El reporte es para el staff y los directivos" /></div>;
   return (
     <div className="pagina reporte">
@@ -66,9 +105,11 @@ export function Reporte() {
         <label className="fila junto"><span className="rotulo">Mes</span><input type="month" value={mes} max={hoyISO().slice(0, 7)} onChange={(e) => e.target.value && setMes(e.target.value)} className="campo" style={{ width: 190 }} aria-label="Mes del reporte" /></label>
         <div className="fila junto">
           <button className="btn sec" onClick={excel}><Icono n="descargar" s={18} />Excel</button>
-          <button className="btn" onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir o PDF</button>
+          <button className="btn sec" onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir</button>
+          <button className="btn" onClick={bajarPdf} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : "Descargar PDF"}</button>
         </div>
       </div>
+      {error && <p role="alert" className="sub no-imprimir" style={{ color: "#b00c4a", margin: "0 0 12px" }}>{error}</p>}
 
       <header className="rep-cab">
         <div><h2>Reporte de {nombreMes}</h2><p className="sub">ASTRA Bolivia · inventario · hecho el {fechaCorta(hoyISO())}</p></div>
