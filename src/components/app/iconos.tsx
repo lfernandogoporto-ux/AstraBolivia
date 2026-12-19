@@ -23,6 +23,11 @@ const TRAZOS = {
   check: "M5 12.5l4.5 4.5L19 7.5",
   alerta: "M12 4l9.5 16h-19zM12 10v4.5M12 17.5v.1",
   reloj: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2",
+  calendario: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M13 14h3M8 17h3",
+  carrito: "M3 4h2.5l2.2 10.5h10.6L20.5 7H7M10 19.5a1.2 1.2 0 100-.1M17 19.5a1.2 1.2 0 100-.1",
+  campana: "M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20.5a2 2 0 004 0",
+  reporte: "M6 3h9l4 4v14H6zM15 3v4h4M9 17v-3M12 17v-6M15 17v-4",
+  dinero: "M3 7h18v10H3zM12 14.5a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM6 10v.1M18 14v.1",
   tienda: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   lista: "M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01",
   pin: "M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.800 12 21 12 21zM12 12a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",
@@ -80,6 +85,21 @@ const FORMAS: Record<string, (c: string) => React.ReactNode> = {
   marcador: (c) => (<rect x="20" y="4" width="9" height="34" rx="3" fill={c} stroke={T} strokeWidth="2" transform="rotate(35 24 24)" />),
   mesa: (c) => (<><rect x="6" y="14" width="36" height="8" rx="2" fill={c} stroke={T} strokeWidth="2" /><path d="M10 22v18M38 22v18" stroke={T} strokeWidth="3" /></>),
   tvi: (c) => (<><rect x="5" y="10" width="38" height="24" rx="2" fill={c} stroke={T} strokeWidth="2" /><rect x="8" y="13" width="32" height="18" fill="#3a5aa8" /><path d="M20 40h8M24 34v6" stroke={T} strokeWidth="3" /></>),
+  martillo: (c) => (<><rect x="21" y="17" width="6" height="27" rx="2.5" fill="#c8894a" stroke={T} strokeWidth="2" /><path d="M8 9h24l7 4v6H8z" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /><path d="M32 9c4 0 7 2 8 4" fill="none" stroke={T} strokeWidth="2" /></>),
+  serrucho: (c) => (<><path d="M5 31 33 14v17z" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /><path d="M7 31l2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3" fill="none" stroke={T} strokeWidth="1.3" /><path d="M33 11h7a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3h-7z" fill="#e0262e" stroke={T} strokeWidth="2" /><rect x="36.5" y="17" width="3.5" height="10" rx="1.75" fill={T} /></>),
+  destornillador: (c) => (<g transform="rotate(45 24 24)"><rect x="19" y="3" width="10" height="18" rx="4" fill={c} stroke={T} strokeWidth="2" /><path d="M21 9h6M21 14h6" stroke={T} strokeWidth="1.2" opacity=".5" /><rect x="22.5" y="21" width="3" height="18" fill="#9aa3b5" stroke={T} strokeWidth="1.4" /><path d="M22.5 39h3l-1.5 5z" fill={T} /></g>),
+  alicate: (c) => (<><path d="M21 23 13 43M27 23l8 20" stroke={T} strokeWidth="8" strokeLinecap="round" /><path d="M21 23 13 43M27 23l8 20" stroke={c} strokeWidth="5" strokeLinecap="round" /><path d="M20 25 23 5h2l3 20z" fill="#9aa3b5" stroke={T} strokeWidth="2" strokeLinejoin="round" /><circle cx="24" cy="23" r="3" fill={T} /></>),
+  formon: (c) => (<g transform="rotate(35 24 24)"><rect x="19" y="3" width="10" height="16" rx="3.5" fill="#c8894a" stroke={T} strokeWidth="2" /><rect x="21" y="19" width="6" height="4" fill={T} /><path d="M20 23h8v16l-4 4-4-4z" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /></g>),
+  escuadra: (c) => (<><path d="M8 7h8v25h25v8H8z" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /><path d="M11 13h3M11 19h3M11 25h3M22 35v3M28 35v3M34 35v3" stroke={T} strokeWidth="1.4" /></>),
+  flexometro: (c) => (<><path d="M30 31h14v6H30" fill="#fff6b0" stroke={T} strokeWidth="2" /><path d="M34 31v3M38 31v3M42 31v3" stroke={T} strokeWidth="1.2" /><rect x="5" y="11" width="27" height="27" rx="7" fill={c} stroke={T} strokeWidth="2" /><circle cx="18.5" cy="24.5" r="6.5" fill="#fff" stroke={T} strokeWidth="2" /><circle cx="18.5" cy="24.5" r="2" fill={T} /></>),
+  sargento: (c) => (<><path d="M11 7h24v6H17v22h18v6H11z" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /><path d="M29 13v14" stroke={T} strokeWidth="3" /><rect x="24" y="27" width="10" height="4" rx="1" fill="#9aa3b5" stroke={T} strokeWidth="1.5" /><rect x="26" y="15" width="6" height="4" rx="1" fill="#e0262e" stroke={T} strokeWidth="1.5" /></>),
+  lija: (c) => (<><rect x="9" y="9" width="30" height="30" rx="2" fill={c} stroke={T} strokeWidth="2" transform="rotate(-6 24 24)" />{[[16, 17], [24, 15], [31, 19], [18, 25], [27, 26], [15, 32], [24, 33], [32, 31]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.3" fill={T} opacity=".55" />)}</>),
+  nivel: (c) => (<><rect x="3" y="18" width="42" height="12" rx="3" fill={c} stroke={T} strokeWidth="2" /><rect x="17" y="20.5" width="14" height="7" rx="3.5" fill="#bdf0a8" stroke={T} strokeWidth="1.5" /><circle cx="25" cy="24" r="2" fill="#fff" /><path d="M8 22v4M40 22v4" stroke={T} strokeWidth="1.5" /></>),
+  multimetro: (c) => (<><rect x="11" y="4" width="26" height="40" rx="5" fill={c} stroke={T} strokeWidth="2" /><rect x="15" y="8" width="18" height="10" rx="1.5" fill="#c4e8cf" stroke={T} strokeWidth="1.5" /><path d="M18 13h6" stroke={T} strokeWidth="1.5" /><circle cx="24" cy="30" r="6.5" fill="#2a2f3d" stroke={T} strokeWidth="1.5" /><path d="M24 30l3.5-4" stroke="#fff" strokeWidth="2" strokeLinecap="round" /><circle cx="17" cy="40" r="1.6" fill="#e0262e" /><circle cx="31" cy="40" r="1.6" fill={T} /></>),
+  cautin: (c) => (<g transform="rotate(40 24 24)"><path d="M23 2h2l1 14h-4z" fill="#9aa3b5" stroke={T} strokeWidth="1.4" /><rect x="20" y="16" width="8" height="22" rx="3.5" fill={c} stroke={T} strokeWidth="2" /><path d="M24 38v4c0 3 4 3 4 6" fill="none" stroke={T} strokeWidth="2" /></g>),
+  pistola: (c) => (<><path d="M6 13h29l5 6H21l-2 4h-7z" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /><path d="M14 23l-3 18h9l3-18" fill={c} stroke={T} strokeWidth="2" strokeLinejoin="round" /><path d="M40 16h6" stroke="#d8dee9" strokeWidth="3.5" strokeLinecap="round" /><path d="M20 23c2 3 2 6 0 8" fill="none" stroke={T} strokeWidth="2" /></>),
+  lentes: (c) => (<><path d="M5 21h38" stroke={T} strokeWidth="2" /><rect x="6" y="19" width="16" height="12" rx="5" fill={c} stroke={T} strokeWidth="2" /><rect x="26" y="19" width="16" height="12" rx="5" fill={c} stroke={T} strokeWidth="2" /><path d="M10 22l3 3M30 22l3 3" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /></>),
+  allen: (c) => (<><path d="M13 7v27h22" fill="none" stroke={T} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><path d="M13 7v27h22" fill="none" stroke={c} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /><path d="M19 13v19h15" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity=".7" /></>),
   imp: (c) => (<><rect x="8" y="8" width="32" height="34" rx="3" fill={c} stroke={T} strokeWidth="2" /><rect x="12" y="12" width="24" height="20" fill="#fff" stroke={T} strokeWidth="1.5" /><path d="M22 14v8M18 26h12" stroke="#2ea84a" strokeWidth="3" /></>),
 };
 
@@ -97,6 +117,9 @@ const DEFECTO: Record<string, string> = {
   hoja: "#ffffff", rollo: "#e0262e", frasco: "#f2c200", pega: "#7b3fe4", tijera: "#2f6bff", bolsa: "#9aa4c2", caja: "#c8a06a",
   herr: "#f2c200", cable: "#e0262e", silla: "#2a2f3d", tele: "#e8ecf6", cohete: "#ffffff", maleta: "#2a2f3d", extintor: "#d40000",
   marcador: "#2f6bff", mesa: "#d9b98a", tvi: "#2a2f3d", imp: "#e8ecf6",
+  martillo: "#8a93a8", serrucho: "#d3d9e4", destornillador: "#f2c200", alicate: "#e0262e", formon: "#c4cad6", escuadra: "#d3d9e4",
+  flexometro: "#f2c200", sargento: "#2f6bff", lija: "#d9b98a", nivel: "#ffd000", multimetro: "#f2c200", cautin: "#2f6bff", pistola: "#2f6bff",
+  lentes: "#bfe0ff", allen: "#5a6380",
 };
 
 export function tipoIcono(p: Pick<Producto, "nombre" | "subcategoria">) {
@@ -106,6 +129,21 @@ export function tipoIcono(p: Pick<Producto, "nombre" | "subcategoria">) {
   if (/impresora/.test(n)) return "imp";
   if (/osciloscopio|monitor|televisor|\btv\b/.test(n)) return "tvi";
   if (/torno/.test(n)) return "herr";
+  if (/martillo/.test(n)) return "martillo";
+  if (/serrucho|sierra/.test(n)) return "serrucho";
+  if (/destornillador/.test(n)) return "destornillador";
+  if (/alicate|pinza/.test(n)) return "alicate";
+  if (/form[oó]n/.test(n)) return "formon";
+  if (/escuadra/.test(n)) return "escuadra";
+  if (/flex[oó]metro|cinta m[eé]trica/.test(n)) return "flexometro";
+  if (/sargento/.test(n)) return "sargento";
+  if (/\blija/.test(n)) return "lija";
+  if (/nivel de burbuja|\bnivel\b/.test(n)) return "nivel";
+  if (/mult[ií]metro/.test(n)) return "multimetro";
+  if (/caut[ií]n/.test(n)) return "cautin";
+  if (/pistola/.test(n)) return "pistola";
+  if (/lentes|gafas/.test(n)) return "lentes";
+  if (/allen/.test(n)) return "allen";
   return POR_SUB[p.subcategoria] ?? "caja";
 }
 

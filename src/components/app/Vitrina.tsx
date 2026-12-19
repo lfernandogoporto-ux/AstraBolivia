@@ -8,6 +8,7 @@ import { plano, plural } from "@/lib/util";
 import { CajaIso, Icono, IconoProducto } from "./iconos";
 import { Chips, Vacio } from "./ui";
 import { useOperar } from "./Operar";
+import { useCarrito } from "./Carrito";
 
 export interface ItemVitrina {
   p: Producto;
@@ -177,6 +178,7 @@ export type { Orden };
 export function RejillaProductos({ items, enCuarto, onAbrir, onUbicar }: { items: ItemVitrina[]; enCuarto?: boolean; onAbrir: (codigo: string) => void; onUbicar?: (mueble: string) => void }) {
   const { api } = useDatos();
   const operar = useOperar();
+  const carrito = useCarrito();
   const puedeOperar = api.puede("admin", "directivo", "staff", "mentor");
   const precio = useMemo(() => new Map(api.costos.map((c) => [c.producto, c.precio_venta])), [api.costos]);
   return (
@@ -209,6 +211,11 @@ export function RejillaProductos({ items, enCuarto, onAbrir, onUbicar }: { items
             <div className="vit-pie">
               <button type="button" className="btn sec chico" onClick={() => onAbrir(p.codigo)}>Ver ficha</button>
               {puedeOperar && aqui > 0 && <button type="button" className="btn chico" onClick={() => operar({ tipo: accion, producto: p.codigo })}>{accion === "sacar" ? "Sacar" : "Prestar"}</button>}
+              {puedeOperar && carrito && api.enCasa(p) > (carrito.items.get(p.codigo) ?? 0) && (
+                <button type="button" className={`btn sec chico vit-carro${carrito.items.has(p.codigo) ? " en" : ""}`} onClick={() => carrito.agregar(p.codigo)} aria-label={`Agregar ${p.nombre} al carrito`} title="Agregar al carrito">
+                  <Icono n="carrito" s={17} />{carrito.items.has(p.codigo) && <b>{carrito.items.get(p.codigo)}</b>}
+                </button>
+              )}
             </div>
           </li>
         );

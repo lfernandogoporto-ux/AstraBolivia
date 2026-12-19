@@ -80,7 +80,7 @@ function Estante({ m, onCaja, onPoner }: { m: Mueble; onCaja: (id: string) => vo
                       </button>
                     ))}
                     {items.map((s) => { const p = api.producto.get(s.producto); if (!p) return null; const est = api.estado(p); return (
-                      <button key={s.id} type="button" className="celda-prod" onClick={() => ir(p.codigo)}>
+                      <button key={s.id} type="button" className="celda-prod" onClick={() => ir(p.codigo)} title={`${p.nombre} · ${s.cantidad}`}>
                         <IconoProducto p={p} tam={34} /><span>{p.nombre}</span><b className={est === "agotado" ? "ag" : est === "bajo" ? "bj" : ""}>{s.cantidad}</b>
                       </button>); })}
                     {vacio && (esStaff ? <button type="button" className="celda-mas" onClick={() => onPoner(lado, nivel, pos)} aria-label={`Poner algo en el nivel ${nivel}, lugar ${pos}`}><Icono n="mas" s={18} /></button> : <span className="celda-nada">vacío</span>)}

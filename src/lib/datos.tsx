@@ -5,10 +5,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "./supabase/client";
 import type {
-  Activo, Ambiente, Aviso, Caja, Costo, Cuarto, Kit, KitItem, Movimiento, MovimientoCaja, Mueble, Persona, Prestamo,
-  Producto, Rama, Rol, Stock, Subcategoria, Tablet,
+  Activo, Ambiente, Aviso, Caja, Compra, Costo, Cuarto, Kit, KitItem, Movimiento, MovimientoCaja, Mueble, Persona, Prestamo,
+  Producto, Rama, Reserva, ReservaItem, Rol, Stock, Subcategoria, Tablet,
 } from "./tipos";
-import { diasEntre, hoyISO } from "./util";
+import { diasEntre, hoyISO, sumarDias } from "./util";
 
 export interface PrestamoVista {
   prestamo: Prestamo; salida: Movimiento | undefined; producto: Producto | undefined; activo: Activo | undefined;
@@ -22,7 +22,7 @@ interface Estado {
   ambientes: Ambiente[]; ramas: Rama[]; subcategorias: Subcategoria[]; personas: Persona[]; cuartos: Cuarto[];
   tablets: Tablet[]; muebles: Mueble[]; productos: Producto[]; costos: Costo[]; cajas: Caja[]; stock: Stock[];
   activos: Activo[]; movimientos: Movimiento[]; prestamos: Prestamo[]; avisos: Aviso[]; kits: Kit[]; kitItems: KitItem[];
-  movCajas: MovimientoCaja[]; conPin: Set<string>;
+  movCajas: MovimientoCaja[]; conPin: Set<string>; reservas: Reserva[]; reservaItems: ReservaItem[]; compras: Compra[];
   /** Equipos con código que están prestados (la tablet no ve los préstamos, así que se los pide aparte). */
   afuera: string[];
 }
@@ -30,7 +30,7 @@ interface Estado {
 const VACIO: Estado = {
   ambientes: [], ramas: [], subcategorias: [], personas: [], cuartos: [], tablets: [], muebles: [], productos: [],
   costos: [], cajas: [], stock: [], activos: [], movimientos: [], prestamos: [], avisos: [], kits: [], kitItems: [],
-  movCajas: [], conPin: new Set(), afuera: [],
+  movCajas: [], conPin: new Set(), afuera: [], reservas: [], reservaItems: [], compras: [],
 };
 
 function crearApi(e: Estado, yo: Persona | null) {
@@ -58,6 +58,20 @@ function crearApi(e: Estado, yo: Persona | null) {
   }
 
   const hoy = hoyISO();
+  const itemsDeReserva = new Map<string, ReservaItem[]>();
+  for (const i of e.reservaItems) (itemsDeReserva.get(i.reserva_id) ?? itemsDeReserva.set(i.reserva_id, []).get(i.reserva_id)!).push(i);
+  /** Reservas que siguen apartadas, de hoy en adelante, por fecha y hora. */
+  const reservasProximas = e.reservas.filter((r) => r.estado === "apartada" && r.fecha >= hoy)
+    .sort((a, b) => (a.fecha + (a.hora_inicio ?? "")).localeCompare(b.fecha + (b.hora_inicio ?? "")));
+  /** Cuánto de un producto está apartado para un día (sin contar una reserva, para cuando se edita). */
+  const reservadoEl = (producto: string, fecha: string, sin?: string) => e.reservas
+    .filter((r) => r.estado === "apartada" && r.fecha === fecha && r.id !== sin)
+    .reduce((n, r) => n + (itemsDeReserva.get(r.id) ?? []).filter((i) => i.producto === producto).reduce((k, i) => k + i.cantidad, 0), 0);
+  /** Reservas de los próximos días que piden este producto (para avisar antes de prestarlo). */
+  const reservasDe = (producto: string, dias = 10) => reservasProximas
+    .filter((r) => r.fecha <= sumarDias(hoy, dias))
+    .map((r) => ({ r, cantidad: (itemsDeReserva.get(r.id) ?? []).filter((i) => i.producto === producto).reduce((k, i) => k + i.cantidad, 0) }))
+    .filter((x) => x.cantidad > 0);
   const abiertos: PrestamoVista[] = e.prestamos.filter((p) => p.devolucion == null).map((p) => {
     const salida = movimiento.get(p.salida);
     const st = salida?.stock_id ? stockPorId.get(salida.stock_id) : undefined;
@@ -90,6 +104,21 @@ function crearApi(e: Estado, yo: Persona | null) {
     return n === 0 ? "agotado" : n < p.stock_minimo ? "bajo" : "ok";
   };
 
+  // ---------- dinero ----------
+  const costoMapa = new Map(e.costos.map((c) => [c.producto, c.costo_referencia == null ? null : Number(c.costo_referencia)]));
+  /** Costo de una unidad en Bs (0 si no se sabe). */
+  const costo = (p: Producto | string) => costoMapa.get(typeof p === "string" ? p : p.codigo) ?? 0;
+  const comprasDe = new Map<string, Compra[]>();
+  for (const c of e.compras) (comprasDe.get(c.producto) ?? comprasDe.set(c.producto, []).get(c.producto)!).push(c);
+  for (const l of comprasDe.values()) l.sort((a, b) => b.creado_en.localeCompare(a.creado_en));
+  /** Cuánto vale todo lo que hay (en casa y prestado). */
+  const valorInventario = e.productos.filter((p) => p.activo).reduce((n, p) => n + costo(p) * total(p), 0);
+  /** Cuánto se gastó en compras entre dos fechas (ISO, inclusive). */
+  const gastoEntre = (desde: string, hasta: string) => e.compras.filter((c) => c.creado_en.slice(0, 10) >= desde && c.creado_en.slice(0, 10) <= hasta).reduce((n, c) => n + Number(c.total), 0);
+  /** Cantidad sugerida para reponer (la misma que usa la lista de compras). */
+  const sugerido = (p: Producto) => p.cantidad_reposicion ?? Math.max(1, p.stock_minimo * 2 - enCasa(p));
+  const costoReponer = e.productos.filter((p) => p.activo && estado(p) !== "ok").reduce((n, p) => n + costo(p) * sugerido(p), 0);
+
   const rol: Rol | null = yo?.rol ?? null;
   const puede = (...roles: Rol[]) => rol != null && roles.includes(rol);
   const cuidaCuarto = (letra: string) =>
@@ -117,7 +146,7 @@ function crearApi(e: Estado, yo: Persona | null) {
     mueble, caja, persona, producto, activo, ambiente, rama, movimiento, stockPorId,
     stockDeMueble, stockDeCaja, stockDeProducto, cajasDeMueble, activosDeMueble, activosDeProducto,
     abiertos, atrasados: abiertos.filter((v) => v.atrasado), prestadoActivo, activosAfuera, enCasa, fuera, total, estado,
-    mantenimientoVencido, lugarTexto,
+    mantenimientoVencido, lugarTexto, costo, comprasDe, valorInventario, gastoEntre, sugerido, costoReponer, itemsDeReserva, reservasProximas, reservadoEl, reservasDe,
     cajasAfuera: e.cajas.filter((c) => c.fuera_desde),
     tablet: yo ? e.tablets.find((t) => t.user_id === yo.user_id) ?? null : null,
   };
@@ -134,7 +163,7 @@ export function useDatos() {
 }
 
 /** Si cambia lo que se guarda en la copia sin internet, se sube este número y las copias viejas se ignoran. */
-const COPIA_VERSION = 3;
+const COPIA_VERSION = 4;
 
 export function ProveedorDatos({ children }: { children: ReactNode }) {
   const [e, setE] = useState<Estado>(VACIO);
@@ -158,7 +187,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         return r.data as T[];
       });
       const [ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos,
-        movimientos, prestamos, avisos, kits, kitItems, movCajas, pines] = await Promise.all([
+        movimientos, prestamos, avisos, kits, kitItems, movCajas, pines, reservas, reservaItems, compras] = await Promise.all([
         q<Ambiente>("ambientes", (x) => x.order("letra")), q<Rama>("ramas"), q<Subcategoria>("subcategorias", (x) => x.order("codigo")),
         q<Persona>("personas", (x) => x.order("nombre")), q<Cuarto>("cuartos_a_cargo"), q<Tablet>("tablets"), q<Mueble>("muebles"),
         q<Producto>("productos", (x) => x.order("codigo")), q<Costo>("productos_costos"), q<Caja>("cajas", (x) => x.order("codigo")),
@@ -169,7 +198,11 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         q<KitItem>("kit_items"), q<MovimientoCaja>("movimientos_caja", (x) => x.order("id", { ascending: false }).limit(150)),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         sb.rpc("personas_con_pin").then((r: any) => (r.data ?? []) as string[]),
+        q<Reserva>("reservas", (x) => x.gte("fecha", new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10)).order("fecha")),
+        q<ReservaItem>("reserva_items"),
+        q<Compra>("compras", (x) => x.gte("creado_en", new Date(Date.now() - 400 * 86400000).toISOString()).order("creado_en", { ascending: false }).limit(2000)),
       ]);
+      for (const c of compras) { c.costo_unitario = Number(c.costo_unitario); c.total = Number(c.total); }
       // salidas de préstamos abiertos que quedaron fuera de la ventana de fechas
       const vistos = new Set(movimientos.map((m) => m.id));
       const faltan = prestamos.filter((p) => p.devolucion == null && !vistos.has(p.salida)).map((p) => p.salida);
@@ -186,14 +219,14 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         if (!r.error) afuera = (r.data ?? []) as string[];
       }
       setE({ ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos,
-        movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: new Set(pines), afuera });
+        movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: new Set(pines), afuera, reservas, reservaItems, compras });
       setError(null);
-      try { localStorage.setItem("astra-copia", JSON.stringify({ v: COPIA_VERSION, e: { ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos, movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: pines, afuera }, uid, en: Date.now() })); } catch { /* sin espacio: no pasa nada */ }
+      try { localStorage.setItem("astra-copia", JSON.stringify({ v: COPIA_VERSION, e: { ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos, movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: pines, afuera, reservas, reservaItems, compras }, uid, en: Date.now() })); } catch { /* sin espacio: no pasa nada */ }
     } catch (err) {
       // Sin internet: se muestra la última copia guardada en este aparato (solo para mirar).
       try {
         const g = JSON.parse(localStorage.getItem("astra-copia") ?? "null");
-        if (g?.v === COPIA_VERSION && g?.e) { setE({ ...g.e, afuera: g.e.afuera ?? [], conPin: new Set(g.e.conPin) }); setYo((g.e.personas as Persona[]).find((p) => p.user_id === g.uid) ?? null); setEnLinea(false); setError(null); return; }
+        if (g?.v === COPIA_VERSION && g?.e) { setE({ ...g.e, afuera: g.e.afuera ?? [], reservas: g.e.reservas ?? [], reservaItems: g.e.reservaItems ?? [], compras: g.e.compras ?? [], conPin: new Set(g.e.conPin) }); setYo((g.e.personas as Persona[]).find((p) => p.user_id === g.uid) ?? null); setEnLinea(false); setError(null); return; }
       } catch { /* copia dañada */ }
       setError(err instanceof Error ? err.message : "No se pudo cargar");
     } finally {
@@ -207,7 +240,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
   useEffect(() => {
     const aviso = () => { clearTimeout(temporizador.current); temporizador.current = setTimeout(() => void cargar(), 600); };
     const canal = sb.channel("inventario-en-vivo");
-    for (const tabla of ["stock", "movimientos", "prestamos", "cajas", "avisos", "muebles", "activos"]) {
+    for (const tabla of ["stock", "movimientos", "prestamos", "cajas", "avisos", "muebles", "activos", "reservas", "reserva_items", "compras"]) {
       canal.on("postgres_changes", { event: "*", schema: "public", table: tabla }, aviso);
     }
     canal.subscribe();

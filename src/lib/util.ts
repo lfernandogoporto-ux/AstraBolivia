@@ -91,3 +91,9 @@ export function leerCsv(texto: string): string[][] {
   if (fila.some((x) => x.trim() !== "")) filas.push(fila);
   return filas;
 }
+
+/** "Bs 1.250" o "Bs 12,50" (formato de Bolivia). */
+export function bs(n: number) {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return "Bs " + new Intl.NumberFormat("es-BO", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(v);
+}
