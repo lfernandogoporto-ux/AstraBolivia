@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useDatos } from "@/lib/datos";
 import { llamar } from "@/lib/acciones";
 import { GUARDA, type Mueble, type Producto, type Stock } from "@/lib/tipos";
-import { hoyISO, sumarDias } from "@/lib/util";
+import { bs, fechaCorta, hoyISO, sumarDias } from "@/lib/util";
 import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Segmentado, useAviso } from "./ui";
 import { IconoProducto, CajaIso } from "./iconos";
 import { Icono } from "./iconos";
@@ -75,7 +75,7 @@ function ElegirLugar({ filas, valor, onCambio }: { filas: Stock[]; valor: string
   );
 }
 
-function SelectorPersona({ valor, onCambio, texto, onTexto }: { valor: string; onCambio: (id: string) => void; texto: string; onTexto: (t: string) => void }) {
+export function SelectorPersona({ valor, onCambio, texto, onTexto }: { valor: string; onCambio: (id: string) => void; texto: string; onTexto: (t: string) => void }) {
   const { api } = useDatos();
   const gente = api.personas.filter((p) => p.activo && p.rol !== "consulta");
   return (
@@ -165,6 +165,7 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
           <Campo etiqueta="Cuántos"><Cantidad valor={cant} onCambio={setCant} max={Math.max(1, max)} unidad={prod.unidad} grande /></Campo>
         </>
       )}
+      <AvisoReservas producto={prod.codigo} cuantos={esActivo ? 1 : cant} />
       <Campo etiqueta={modo === "prestar" ? "Quién se lo lleva" : "Para quién o qué actividad"}>
         {esMentor ? <div className="fila junto"><Avatar nombre={api.yo!.nombre} tam={32} /><b>{api.yo!.nombre}</b></div>
           : <SelectorPersona valor={persona} onCambio={setPersona} texto={nombre} onTexto={setNombre} />}
@@ -187,6 +188,26 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
         </div>
       )}
     </Hoja>
+  );
+}
+
+/** Si el producto está apartado para un curso en los próximos días, lo dice antes de que salga. */
+function AvisoReservas({ producto, cuantos }: { producto: string; cuantos: number }) {
+  const { api } = useDatos();
+  const p = api.producto.get(producto);
+  const rs = api.reservasDe(producto);
+  if (!p || !rs.length) return null;
+  const quedan = api.enCasa(p) - cuantos;
+  const porDia = new Map<string, number>();
+  for (const x of rs) porDia.set(x.r.fecha, (porDia.get(x.r.fecha) ?? 0) + x.cantidad);
+  const pide = Math.max(...porDia.values());
+  const choca = quedan < pide;
+  return (
+    <div className="aviso-reserva" role="status">
+      <b><Icono n="calendario" s={16} />{choca ? "Ojo: esto está apartado para un curso" : "Está apartado para un curso"}</b>
+      {rs.slice(0, 3).map(({ r, cantidad }) => <span key={r.id}>{cantidad} para «{r.titulo}» el {fechaCorta(r.fecha)}{r.persona_id ? ` (${api.persona.get(r.persona_id)?.nombre.split(" ")[0] ?? ""})` : ""}</span>)}
+      {choca && <span>Si sale ahora{quedan < 0 ? "" : `, quedarían ${quedan}`} y no alcanzaría. Que vuelva antes del curso.</span>}
+    </div>
   );
 }
 
@@ -259,15 +280,27 @@ function Reponer({ producto, onCerrar }: { producto: string; onCerrar: () => voi
   const [cant, setCant] = useState(Math.max(1, prod.cantidad_reposicion ?? 1));
   const [lugar, setLugar] = useState<Lugar>(lugarVacio());
   const [nota, setNota] = useState("");
+  const aviso = useAviso();
+  const anotaCosto = api.puede("admin", "directivo", "staff");
+  const antes = api.costo(prod);
+  const [precio, setPrecio] = useState(antes ? String(antes) : "");
+  const pv = precio.trim() === "" ? null : Math.max(0, Number(precio.replace(",", ".")) || 0);
   const { enviando, enviar } = useEnvio(onCerrar);
   const otro = dest === "otro";
   const listo = otro ? !!lugar.mueble : !!dest;
-  const guardar = () => otro
+  const anotar = async () => {
+    if (!anotaCosto || pv == null) return;
+    const r = await llamar("compra_registrar", { p_producto: producto, p_cantidad: cant, p_costo: pv, p_nota: nota.trim() || null }, { cola: `Compra de ${prod.nombre}` });
+    if (!r.ok) { aviso(`La entrada quedó, pero el precio no se anotó: ${r.error}`, { tono: "error" }); return; }
+    if (antes && pv !== antes) aviso(pv > antes ? `Ojo: ${prod.nombre} subió de ${bs(antes)} a ${bs(pv)}.` : `${prod.nombre} bajó de ${bs(antes)} a ${bs(pv)}.`, { tono: "info" });
+  };
+  const guardar = async () => { const ok = await entrar(); if (ok) await anotar(); };
+  const entrar = () => otro
     ? enviar("stock_colocar", { p_producto: producto, p_mueble: lugar.mueble, p_lado: lugar.lado, p_nivel: lugar.nivel, p_posicion: lugar.pos, p_caja: lugar.caja || null, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `Se pusieron ${cant} de ${prod.nombre}.`)
     : enviar("mov_registrar", { p_tipo: "entrada", p_stock: dest, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `Entraron ${cant} de ${prod.nombre}.`, `Entrada de ${prod.nombre}`);
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Reponer" sub={prod.nombre}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={!listo || enviando} onClick={guardar}>Registrar entrada</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={!listo || enviando} onClick={() => void guardar()}>Registrar entrada</button></>}>
       <Cabecera p={prod} />
       <Campo etiqueta="Dónde lo pones">
         <div className="lugares" role="radiogroup">
@@ -277,6 +310,15 @@ function Reponer({ producto, onCerrar }: { producto: string; onCerrar: () => voi
       </Campo>
       {otro && <SelectorLugar valor={lugar} onCambio={setLugar} />}
       <Campo etiqueta="Cuántos entran"><Cantidad valor={cant} onCambio={setCant} unidad={prod.unidad} grande /></Campo>
+      {anotaCosto && (
+        <Campo etiqueta="Cuánto costó cada uno (Bs)" ayuda={antes ? `La última vez costó ${bs(antes)}.` : "Así se sabe cuánto se gasta y si el precio sube."}>
+          <div className="precio-fila">
+            <input type="text" inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="Ej.: 12,50" aria-label="Precio por unidad en bolivianos" />
+            {pv != null && <span className="precio-total">Total <b>{bs(pv * cant)}</b></span>}
+          </div>
+          {pv != null && antes > 0 && pv !== antes && <span className={`precio-cambio ${pv > antes ? "sube" : "baja"}`}>{pv > antes ? "▲ Subió" : "▼ Bajó"} {bs(Math.abs(pv - antes))} por unidad ({new Intl.NumberFormat("es-BO", { style: "percent", maximumFractionDigits: Math.abs(pv - antes) / antes < 0.1 ? 1 : 0 }).format(Math.abs(pv - antes) / antes)})</span>}
+        </Campo>
+      )}
       <Campo etiqueta="Nota (opcional)"><input type="text" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej.: compra en la Ayacucho, factura 123" /></Campo>
     </Hoja>
   );

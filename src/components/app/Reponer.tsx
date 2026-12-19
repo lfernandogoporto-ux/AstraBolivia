@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
-import { csv, descargar, hoyISO, fechaLarga, plural } from "@/lib/util";
+import { bs, csv, descargar, hoyISO, fechaLarga, plural } from "@/lib/util";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
 import { Cantidad, Insignia, Vacio, useAviso } from "./ui";
@@ -13,7 +13,7 @@ export function Reponer() {
   const aviso = useAviso();
   const operar = useOperar();
   const costos = useMemo(() => new Map(api.costos.map((c) => [c.producto, c.costo_referencia])), [api.costos]);
-  const verCosto = api.puede("admin", "directivo");
+  const verCosto = api.puede("admin", "directivo", "staff");
   const items = useMemo(() => api.productos.filter((p) => p.activo && api.estado(p) !== "ok").map((p) => {
     const falta = Math.max(1, (p.cantidad_reposicion ?? p.stock_minimo * 2) - api.enCasa(p) + (p.cantidad_reposicion ? 0 : 0));
     return { p, sugerida: p.cantidad_reposicion ?? Math.max(1, p.stock_minimo * 2 - api.enCasa(p)), falta };
@@ -24,7 +24,7 @@ export function Reponer() {
   const elegidos = items.filter((i) => !fuera.has(i.p.codigo));
   const total = elegidos.reduce((s, i) => s + (Number(costos.get(i.p.codigo)) || 0) * n(i.p.codigo, i.sugerida), 0);
 
-  const texto = () => [`*Lista de compras · ASTRA Bolivia*`, fechaLarga(hoyISO()), "", ...elegidos.map((i) => `• ${n(i.p.codigo, i.sugerida)} ${i.p.unidad} — ${i.p.nombre}${i.p.especificacion ? ` (${i.p.especificacion})` : ""}`), ...(verCosto && total ? ["", `Total estimado: Bs ${total.toFixed(2)}`] : [])].join("\n");
+  const texto = () => [`*Lista de compras · ASTRA Bolivia*`, fechaLarga(hoyISO()), "", ...elegidos.map((i) => `• ${n(i.p.codigo, i.sugerida)} ${i.p.unidad} — ${i.p.nombre}${i.p.especificacion ? ` (${i.p.especificacion})` : ""}`), ...(verCosto && total ? ["", `Total estimado: ${bs(total)}`] : [])].join("\n");
   const copiar = async () => { await navigator.clipboard.writeText(texto()); aviso("Lista copiada. Pégala en WhatsApp."); };
   const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(texto())}`, "_blank", "noopener");
   const excel = () => descargar(`compras-astra-${hoyISO()}.csv`, csv([["Código", "Producto", "Especificación", "Cantidad", "Unidad", "Hay ahora", "Mínimo", ...(verCosto ? ["Costo unitario", "Subtotal"] : [])], ...elegidos.map((i) => { const q = n(i.p.codigo, i.sugerida), cu = Number(costos.get(i.p.codigo)) || 0; return [i.p.codigo, i.p.nombre, i.p.especificacion, q, i.p.unidad, api.enCasa(i.p), i.p.stock_minimo, ...(verCosto ? [cu || "", cu ? (cu * q).toFixed(2) : ""] : [])]; })]));
@@ -41,6 +41,12 @@ export function Reponer() {
           <button className="btn" onClick={wa} disabled={!elegidos.length}><Icono n="compartir" s={18} />WhatsApp</button>
         </div>
       </div>
+      {verCosto && items.length > 0 && (
+        <div className="dinero-fila">
+          <div className="dinero"><small>Reponer lo marcado costaría</small><b className="cifra">{bs(total)}</b><span className="sub">{plural(elegidos.length, "producto", "productos")}{elegidos.some((i) => !costos.get(i.p.codigo)) ? " · algunos sin precio" : ""}</span></div>
+          <div className="dinero"><small>Gastado este mes</small><b className="cifra">{bs(api.gastoEntre(hoyISO().slice(0, 8) + "01", hoyISO()))}</b><span className="sub">en compras anotadas</span></div>
+        </div>
+      )}
       {items.length === 0 ? <section className="tarjeta"><Vacio icono="check" titulo="Todo en orden" texto="Cuando algo baje del mínimo aparece aquí con la cantidad sugerida." /></section> : (
         <section className="tarjeta sin-relleno">
           <div className="lista" style={{ padding: "6px 10px" }}>
@@ -50,15 +56,16 @@ export function Reponer() {
                 <div key={p.codigo} className={`fila-compra${marcado ? "" : " off"}`}>
                   <input type="checkbox" checked={marcado} onChange={() => setFuera((s) => { const x = new Set(s); if (marcado) x.add(p.codigo); else x.delete(p.codigo); return x; })} aria-label={`Incluir ${p.nombre}`} />
                   <IconoProducto p={p} tam={40} />
-                  <div style={{ minWidth: 0 }}><div className="t-fuerte">{p.nombre}</div><div className="sub">{p.especificacion ?? p.codigo} · hay {api.enCasa(p)}, mínimo {p.stock_minimo}{verCosto && cu ? ` · Bs ${cu.toFixed(2)} c/u` : ""}</div></div>
+                  <div style={{ minWidth: 0 }}><div className="t-fuerte">{p.nombre}</div><div className="sub">{p.especificacion ?? p.codigo} · hay {api.enCasa(p)}, mínimo {p.stock_minimo}{verCosto && cu ? ` · ${bs(cu)} c/u` : ""}</div></div>
                   {est === "agotado" ? <Insignia tono="alerta">Agotado</Insignia> : <Insignia tono="aviso">Poco</Insignia>}
+                  {verCosto && <b className="cifra compra-sub">{cu ? bs(cu * n(p.codigo, sugerida)) : "—"}</b>}
                   <div style={{ width: 170 }}><Cantidad valor={n(p.codigo, sugerida)} onCambio={(v) => setCant({ ...cant, [p.codigo]: v })} unidad={p.unidad} /></div>
                   <button className="btn chico sec no-imprimir" onClick={() => operar({ tipo: "reponer", producto: p.codigo })}>Ya llegó</button>
                 </div>
               );
             })}
           </div>
-          {verCosto && total > 0 && <div className="total-compra"><span>Total estimado</span><b className="cifra">Bs {total.toFixed(2)}</b></div>}
+          {verCosto && total > 0 && <div className="total-compra"><span>Reponer lo marcado costaría</span><b className="cifra">{bs(total)}</b></div>}
         </section>
       )}
     </div>
