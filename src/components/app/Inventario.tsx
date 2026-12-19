@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useDatos, type EstadoStock } from "@/lib/datos";
-import { csv, descargar, fechaCorta, hace, plano, plural } from "@/lib/util";
+import { bs, csv, descargar, fechaCorta, hace, plano, plural } from "@/lib/util";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
-import { Chips, Hoja, Insignia, Vacio } from "./ui";
+import { Chips, Hoja, Insignia, Segmentado, Vacio } from "./ui";
+import { itemsDe, ordenar, ORDEN, RejillaProductos, type Orden } from "./Vitrina";
 import { useOperar } from "./Operar";
 import { FormProducto } from "./FormProducto";
 
@@ -19,14 +20,14 @@ export function Inventario() {
   const { api } = useDatos();
   const router = useRouter();
   const sp = useSearchParams();
-  const operar = useOperar();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [estado, setEstado] = useState<"" | EstadoStock>("");
   const [tipo, setTipo] = useState<"" | TipoBien>("");
   const [rama, setRama] = useState("");
   const [nuevo, setNuevo] = useState(false);
-  const [editar, setEditar] = useState<Producto | null>(null);
+  const [vista, setVista] = useState<"tienda" | "lista">("tienda");
+  const [orden, setOrden] = useState<Orden>("nombre");
   const abierto = sp.get("p");
   const esStaff = api.puede("admin", "directivo", "staff");
 
@@ -53,7 +54,7 @@ export function Inventario() {
   }, [api, q, cat, tipo, rama, estado]);
 
   const contar = (f: (p: Producto) => boolean) => api.productos.filter((p) => p.activo && f(p)).length;
-  const sel = abierto ? api.producto.get(abierto) : undefined;
+  const tarjetas = useMemo(() => ordenar(itemsDe(api, lista), orden), [api, lista, orden]);
   const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
 
   const exportar = () => descargar("inventario-astra.csv", csv([
@@ -67,6 +68,7 @@ export function Inventario() {
       <div className="barra-filtros">
         <div className="campo-buscar"><Icono n="buscar" s={18} /><input id="buscar-inv" type="search" placeholder="Buscar por nombre, código o descripción" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar en el inventario" /></div>
         <div className="fila junto">
+          <Segmentado etiqueta="Cómo ver" valor={vista} onCambio={setVista} opciones={[{ v: "tienda", l: <><Icono n="tienda" s={16} />Tienda</> }, { v: "lista", l: <><Icono n="lista" s={16} />Lista</> }]} />
           <button className="btn sec" onClick={exportar}><Icono n="descargar" s={18} />Excel</button>
           {esStaff && <Link className="btn sec" href="/ajustes#importar"><Icono n="descargar" s={18} />Importar</Link>}
           {esStaff && <button className="btn" onClick={() => setNuevo(true)}><Icono n="mas" s={18} />Nuevo</button>}
@@ -78,12 +80,20 @@ export function Inventario() {
           { v: "agotado", l: "Agotado", ayuda: "No queda ninguno", n: contar((p) => api.estado(p) === "agotado"), tono: "alerta" }, { v: "bajo", l: "Poco", ayuda: "Queda menos del mínimo que definiste", n: contar((p) => api.estado(p) === "bajo") }, { v: "ok", l: "Bien", ayuda: "Hay suficiente", n: contar((p) => api.estado(p) === "ok") }]} />
         <Chips rotulo="Qué clase de cosa es" valor={tipo} onCambio={(v) => setTipo(tipo === v ? "" : v)} opciones={(Object.keys(TIPOS) as TipoBien[]).map((k) => ({ v: k, l: TIPOS[k], ayuda: AYUDA_TIPO[k] }))} />
         <Chips rotulo="De qué área" valor={rama} onCambio={(v) => setRama(rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} />
+        {vista === "tienda" && <div className="chips-fila"><span className="rotulo">Ordenar</span><select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar" className="filtro-cat">
+          {(Object.keys(ORDEN) as Orden[]).map((k) => <option key={k} value={k}>{ORDEN[k]}</option>)}
+        </select></div>}
         <div className="chips-fila"><span className="rotulo">Categoría</span><select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoría" className="filtro-cat">
           <option value="">Todas las categorías</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}
         </select></div>
       </div>
 
-      <section className="tarjeta sin-relleno">
+      {vista === "tienda" ? (
+        lista.length === 0 ? <section className="tarjeta"><Vacio icono="buscar" titulo="No hay nada con ese filtro" texto="Quita algún filtro o cambia lo que buscas." /></section> : <>
+          <RejillaProductos items={tarjetas} onAbrir={(c) => router.push(`/inventario?p=${encodeURIComponent(c)}`)} onUbicar={(id) => { const m = api.mueble.get(id); if (m) router.push(`/plano/${m.ambiente}?m=${id}`); }} />
+          <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
+        </>
+      ) : <section className="tarjeta sin-relleno">
         {lista.length === 0 ? <Vacio icono="buscar" titulo="No hay nada con ese filtro" texto="Quita algún filtro o cambia lo que buscas." /> : (
           <div className="tabla-envoltura">
             <table className="tabla tabla-inv">
@@ -108,21 +118,72 @@ export function Inventario() {
           </div>
         )}
         <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
-      </section>
+      </section>}
 
-      {sel && (
-        <Hoja abierta onCerrar={() => router.push("/inventario")} titulo={sel.nombre} sub={`${sel.codigo} · ${nombreSub(sel.subcategoria)}`} ancha
-          pie={api.puede("admin", "directivo", "staff", "mentor") ? <>
-            {sel.tipo_bien === "activo" ? <button className="btn" onClick={() => operar({ tipo: "prestar", producto: sel.codigo })}>Prestar</button> : <>
-              <button className="btn" onClick={() => operar({ tipo: sel.tipo_bien === "reutilizable" ? "prestar" : "sacar", producto: sel.codigo })}>{sel.tipo_bien === "reutilizable" ? "Prestar" : "Sacar"}</button>
-              {esStaff && <button className="btn sec" onClick={() => operar({ tipo: "reponer", producto: sel.codigo })}>Reponer</button>}</>}
-          </> : undefined}>
-          <Detalle p={sel} onEditar={() => setEditar(sel)} />
-        </Hoja>
-      )}
+      {abierto && <FichaProducto codigo={abierto} onCerrar={() => router.push("/inventario")} />}
       {nuevo && <FormProducto onCerrar={() => setNuevo(false)} />}
-      {editar && <FormProducto producto={editar} onCerrar={() => setEditar(null)} />}
     </div>
+  );
+}
+
+/** Ficha de un producto en una hoja. Se abre desde Inventario o desde la vitrina de un cuarto. */
+export function FichaProducto({ codigo, onCerrar }: { codigo: string; onCerrar: () => void }) {
+  const { api } = useDatos();
+  const operar = useOperar();
+  const [editar, setEditar] = useState<Producto | null>(null);
+  const sel = api.producto.get(codigo);
+  const esStaff = api.puede("admin", "directivo", "staff");
+  if (!sel) return null;
+  const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
+  return (
+    <>
+      <Hoja abierta onCerrar={onCerrar} titulo={sel.nombre} sub={`${sel.codigo} · ${nombreSub(sel.subcategoria)}`} ancha
+        pie={api.puede("admin", "directivo", "staff", "mentor") ? <>
+          {sel.tipo_bien === "activo" ? <button className="btn" onClick={() => operar({ tipo: "prestar", producto: sel.codigo })}>Prestar</button> : <>
+            <button className="btn" onClick={() => operar({ tipo: sel.tipo_bien === "reutilizable" ? "prestar" : "sacar", producto: sel.codigo })}>{sel.tipo_bien === "reutilizable" ? "Prestar" : "Sacar"}</button>
+            {esStaff && <button className="btn sec" onClick={() => operar({ tipo: "reponer", producto: sel.codigo })}>Reponer</button>}</>}
+        </> : undefined}>
+        <Detalle p={sel} onEditar={() => setEditar(sel)} />
+      </Hoja>
+      {editar && <FormProducto producto={editar} onCerrar={() => setEditar(null)} />}
+    </>
+  );
+}
+
+/** Costo, valor de lo que hay y cómo cambió el precio en cada compra. */
+function Precios({ p }: { p: Producto }) {
+  const { api } = useDatos();
+  const cu = api.costo(p);
+  const compras = api.comprasDe.get(p.codigo) ?? [];
+  if (!cu && !compras.length) return <div className="datos-fila"><span>Costo de cada uno</span><b className="sub">Sin precio todavía{api.puede("admin", "directivo") ? " · ponlo en Editar ficha" : ""}</b></div>;
+  const gastado = compras.reduce((n, c) => n + c.total, 0);
+  return (
+    <section className="precios">
+      <div className="precios-kpis">
+        <div><small>Cada uno</small><b className="cifra">{bs(cu)}</b></div>
+        <div><small>Vale lo que hay</small><b className="cifra">{bs(cu * api.total(p))}</b></div>
+        {compras.length > 0 && <div><small>Gastado en compras</small><b className="cifra">{bs(gastado)}</b></div>}
+      </div>
+      {compras.length > 0 && (
+        <>
+          <h3 className="sec-t">Compras y precios</h3>
+          <ul className="precios-lista">
+            {compras.slice(0, 6).map((c, i) => {
+              const ant = compras[i + 1];
+              const dif = ant ? c.costo_unitario - ant.costo_unitario : 0;
+              return (
+                <li key={c.id}>
+                  <span className="sub">{fechaCorta(c.creado_en)}</span>
+                  <span>{c.cantidad} × {bs(c.costo_unitario)}{c.nota ? <small className="sub"> · {c.nota}</small> : null}</span>
+                  {dif !== 0 ? <span className={`precio-cambio ${dif > 0 ? "sube" : "baja"}`}>{dif > 0 ? "▲" : "▼"} {bs(Math.abs(dif))}</span> : <span />}
+                  <b className="cifra">{bs(c.total)}</b>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -132,7 +193,6 @@ function Detalle({ p, onEditar }: { p: Producto; onEditar: () => void }) {
   const esStaff = api.puede("admin", "directivo", "staff");
   const filas = (api.stockDeProducto.get(p.codigo) ?? []).slice().sort((a, b) => b.cantidad - a.cantidad);
   const act = api.activosDeProducto.get(p.codigo) ?? [];
-  const costo = api.costos.find((c) => c.producto === p.codigo);
   const hist = api.movimientos.filter((m) => {
     if (m.activo) return api.activo.get(m.activo)?.producto === p.codigo;
     return m.stock_id ? api.stockPorId.get(m.stock_id)?.producto === p.codigo : false;
@@ -150,7 +210,7 @@ function Detalle({ p, onEditar }: { p: Producto; onEditar: () => void }) {
       {p.especificacion && <p style={{ margin: 0 }}>{p.especificacion}</p>}
       <div className="datos-fila"><span>Tipo</span><b>{TIPOS[p.tipo_bien]}</b></div>
       {p.rama && <div className="datos-fila"><span>Área</span><b>{api.rama.get(p.rama)?.nombre ?? p.rama}</b></div>}
-      {costo?.costo_referencia != null && api.puede("admin", "directivo") && <div className="datos-fila"><span>Costo de referencia</span><b>Bs {Number(costo.costo_referencia).toFixed(2)}</b></div>}
+      {esStaff && <Precios p={p} />}
 
       <section>
         <h3 className="sec-t">{p.tipo_bien === "activo" ? "Unidades" : "Dónde está"}</h3>

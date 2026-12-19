@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useDatos } from "@/lib/datos";
-import { actualizar, insertar, subirFoto } from "@/lib/acciones";
+import { actualizar, guardarCosto, insertar, subirFoto } from "@/lib/acciones";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { Campo, Chips, Hoja, useAviso } from "./ui";
 import { IconoProducto, Icono } from "./iconos";
@@ -15,6 +15,9 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
     tipo_bien: (producto?.tipo_bien ?? "consumible") as TipoBien, unidad: producto?.unidad ?? "unidad", stock_minimo: producto?.stock_minimo ?? 0,
     cantidad_reposicion: producto?.cantidad_reposicion ?? 0, rama: producto?.rama ?? "", foto_url: producto?.foto_url ?? "", activo: producto?.activo ?? true,
   });
+  const verCosto = api.puede("admin", "directivo");
+  const costoAntes = producto ? api.costos.find((c) => c.producto === producto.codigo)?.costo_referencia : null;
+  const [costo, setCosto] = useState(costoAntes != null ? String(Number(costoAntes)) : "");
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const poner = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -28,9 +31,15 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
     setGuardando(true);
     const fila = { nombre: f.nombre.trim(), especificacion: f.especificacion.trim() || null, subcategoria: f.subcategoria, tipo_bien: f.tipo_bien, unidad: f.unidad.trim() || "unidad",
       stock_minimo: f.stock_minimo, cantidad_reposicion: f.cantidad_reposicion || null, rama: f.rama || null, foto_url: f.foto_url || null, activo: f.activo };
-    const r = producto ? await actualizar("productos", fila, { codigo: producto.codigo }) : await insertar("productos", { ...fila, codigo: codigoNuevo() });
+    const codigo = producto?.codigo ?? codigoNuevo();
+    const r = producto ? await actualizar("productos", fila, { codigo }) : await insertar("productos", { ...fila, codigo });
+    if (!r.ok) { setGuardando(false); return aviso(r.error, { tono: "error" }); }
+    const nuevoCosto = costo.trim() === "" ? null : Math.max(0, Number(costo.replace(",", ".")) || 0);
+    if (verCosto && nuevoCosto !== (costoAntes == null ? null : Number(costoAntes))) {
+      const c = await guardarCosto(codigo, nuevoCosto);
+      if (!c.ok) aviso(`La ficha se guardó, pero el costo no: ${c.error}`, { tono: "error" });
+    }
     setGuardando(false);
-    if (!r.ok) return aviso(r.error, { tono: "error" });
     aviso(producto ? "Ficha guardada." : "Producto creado.");
     await recargar();
     onCerrar();
@@ -69,6 +78,7 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
         <Campo etiqueta="Mínimo antes de avisar"><input type="number" min={0} value={f.stock_minimo} onChange={(e) => poner("stock_minimo", Math.max(0, Number(e.target.value)))} /></Campo>
       </div>
       <Campo etiqueta="Cuánto se compra cada vez (opcional)"><input type="number" min={0} value={f.cantidad_reposicion} onChange={(e) => poner("cantidad_reposicion", Math.max(0, Number(e.target.value)))} /></Campo>
+      {verCosto && <Campo etiqueta="Costo de cada uno (Bs)" ayuda="Lo que cuesta comprar una unidad. Al reponer se actualiza solo con el precio nuevo."><input type="text" inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="Ej.: 12,50" /></Campo>}
       <Campo etiqueta="Área"><Chips etiqueta="Área" valor={f.rama} onCambio={(v) => poner("rama", f.rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} /></Campo>
       {producto && <label className="interruptor"><input type="checkbox" checked={!f.activo} onChange={(e) => poner("activo", !e.target.checked)} /><span>Ya no usamos este producto (se oculta, la historia queda)</span></label>}
     </Hoja>

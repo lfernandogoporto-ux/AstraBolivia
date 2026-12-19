@@ -14,6 +14,8 @@ import { Avatar, Chips, Hoja, Insignia, useAviso, Vacio } from "./ui";
 import { MuebleHoja } from "./MuebleHoja";
 import { FormMueble } from "./FormMueble";
 import { Vista3D } from "./Vista3D";
+import { VitrinaCuarto } from "./Vitrina";
+import { FichaProducto } from "./Inventario";
 
 export function Cuarto({ letra }: { letra: string }) {
   const { api, recargar } = useDatos();
@@ -25,6 +27,7 @@ export function Cuarto({ letra }: { letra: string }) {
   const [diseno, setDiseno] = useState(false);
   const [tres, setTres] = useState(true);
   const [nuevo, setNuevo] = useState(false);
+  const [ficha, setFicha] = useState<string | null>(null);
   const muebles = useMemo(() => api.muebles.filter((m) => m.ambiente === letra), [api.muebles, letra]);
   const selId = sp.get("m");
   const sel = selId ? api.mueble.get(selId) : undefined;
@@ -36,6 +39,7 @@ export function Cuarto({ letra }: { letra: string }) {
 
   if (!amb) return <div className="pagina"><Vacio icono="plano" titulo="Ese cuarto no existe"><Link className="btn" href="/plano">Volver al plano</Link></Vacio></div>;
   const abrir = (m: Mueble) => { router.replace(`/plano/${letra}?m=${m.id}`, { scroll: false }); };
+  const ubicar = (id: string) => { const m = api.mueble.get(id); if (!m) return; abrir(m); document.querySelector(".sala-tarjeta")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
   const mesas = muebles.filter((m) => m.tipo === "mesa");
   const mover = async (id: string, x: number, y: number) => { const r = await actualizar("muebles", { x, y }, { id }); if (!r.ok) aviso(r.error, { tono: "error" }); else await recargar(); };
 
@@ -64,6 +68,9 @@ export function Cuarto({ letra }: { letra: string }) {
           <span><i className="l-estante" />Estante o mueble</span><span><i className="l-mesa" />Mesa (se ven las cajas)</span><span><i className="l-pelig" />Hay algo agotado</span><span><i className="l-fuera" />Caja que salió</span>
         </div>
       </section>
+
+      {!diseno && <VitrinaCuarto letra={letra} nombre={amb.nombre} onAbrir={setFicha} onUbicar={ubicar} onCaja={(m, c) => router.replace(`/plano/${letra}?m=${m}&c=${c}`, { scroll: false })} />}
+      {ficha && <FichaProducto codigo={ficha} onCerrar={() => setFicha(null)} />}
 
       {sel && !diseno && <MuebleHoja mueble={sel} cajaId={sp.get("c")} onCerrar={() => router.replace(`/plano/${letra}`, { scroll: false })} />}
       {sel && diseno && <FormMueble mueble={sel} letra={letra} onCerrar={() => router.replace(`/plano/${letra}`, { scroll: false })} />}

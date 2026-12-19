@@ -107,3 +107,9 @@ export async function salir() {
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.href = "/entrar";
 }
+
+/** Pone el costo por unidad de un producto (solo admin y directivos, lo revisa la base). */
+export async function guardarCosto(producto: string, costo: number | null): Promise<Resultado> {
+  const { error } = await sb().from("productos_costos").upsert({ producto, costo_referencia: costo } as never, { onConflict: "producto" });
+  return error ? { ok: false, error: explicar(error.message) } : { ok: true, datos: null };
+}
