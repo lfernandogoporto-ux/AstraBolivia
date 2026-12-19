@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,7 +60,7 @@ describe("formulario de entrada", () => {
 
     // Assert
     expect(falso.signInWithPassword).toHaveBeenCalledWith({ email: "ana@astra.bo", password: "clave-de-prueba" });
-    expect(falso.replace).toHaveBeenCalledWith("/inicio");
+    await waitFor(() => expect(falso.replace).toHaveBeenCalledWith("/inicio"), { timeout: 2500 });
   });
 
   it("con contraseña equivocada avisa y no entra", async () => {

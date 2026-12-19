@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useTema } from "@/lib/tema";
+import { useTema, type Tema } from "@/lib/tema";
 
 const PALETAS = {
   oscuro: {
@@ -23,9 +23,10 @@ const PALETAS = {
  * la pantalla de vez en cuando. Es un canvas fijo detrás de todo; se queda quieto si el equipo
  * pide menos movimiento y se pausa cuando la pestaña no se ve.
  */
-export function FondoEspacio({ calmo = false }: { calmo?: boolean }) {
+export function FondoEspacio({ calmo = false, fijo, sinPlaneta = false }: { calmo?: boolean; /** Siempre con este tema, aunque la persona use otro. */ fijo?: Tema; sinPlaneta?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const tema = useTema();
+  const elegido = useTema();
+  const tema = fijo ?? elegido;
 
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
@@ -68,13 +69,18 @@ export function FondoEspacio({ calmo = false }: { calmo?: boolean }) {
       g.strokeStyle = P.franja; g.lineWidth = 18; g.filter = "blur(10px)";
       g.beginPath(); g.moveTo(-L / 2, 6); g.bezierCurveTo(-L / 6, -20, L / 6, 30, L / 2, -4); g.stroke(); g.filter = "none";
       g.restore();
+      if (sinPlaneta) return;
       // planeta lejano y su brillo
-      const px = w * 0.86, py = h * 0.18, pr = Math.max(28, Math.min(w, h) * 0.06);
+      // en el celular va más abajo y tenue: arriba quedaba justo detrás del texto
+      const celular = w < 700;
+      g.globalAlpha = celular ? 0.5 : 1;
+      const px = w * 0.86, py = h * (celular ? 0.7 : 0.18), pr = Math.max(28, Math.min(w, h) * 0.06);
       const halo = g.createRadialGradient(px, py, pr * 0.8, px, py, pr * 2.4); halo.addColorStop(0, P.halo); halo.addColorStop(1, "rgba(90,140,255,0)");
       g.fillStyle = halo; g.beginPath(); g.arc(px, py, pr * 2.4, 0, Math.PI * 2); g.fill();
       const pl = g.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr); pl.addColorStop(0, P.planeta[0]!); pl.addColorStop(0.6, P.planeta[1]!); pl.addColorStop(1, P.planeta[2]!);
       g.fillStyle = pl; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
       g.strokeStyle = P.anillo; g.lineWidth = 2; g.beginPath(); g.ellipse(px, py, pr * 1.7, pr * 0.42, -0.35, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1;
     }
 
     function medir() {
@@ -175,7 +181,7 @@ export function FondoEspacio({ calmo = false }: { calmo?: boolean }) {
     window.addEventListener("resize", medir);
     if (!quieto) { window.addEventListener("pointermove", alMover, { passive: true }); raf = requestAnimationFrame(cuadro); }
     return () => { vivo = false; cancelAnimationFrame(raf); window.removeEventListener("resize", medir); window.removeEventListener("pointermove", alMover); };
-  }, [calmo, tema]);
+  }, [calmo, tema, sinPlaneta]);
 
   return <canvas ref={ref} className={`fondo-espacio ${tema}`} aria-hidden="true" />;
 }

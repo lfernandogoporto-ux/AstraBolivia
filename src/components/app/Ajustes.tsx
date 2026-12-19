@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
-import { actualizar, llamar } from "@/lib/acciones";
-import { csv, descargar, diasEntre, fechaCorta, hoyISO, leerCsv, plano } from "@/lib/util";
+import { actualizar, llamar, explicar } from "@/lib/acciones";
+import { csv, descargar, diasEntre, fechaCorta, hoyISO, leerCsv, plano, plural } from "@/lib/util";
 import type { TipoBien } from "@/lib/tipos";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
 import { Insignia, Mantener, Vacio, useAviso } from "./ui";
 import { SelectorLugar, lugarVacio, type Lugar } from "./Operar";
 import { createClient } from "@/lib/supabase/client";
+import { Elegir } from "./Elegir";
 
 const norm = (t: string) => plano(t).replace(/[^a-z0-9]+/g, " ").trim();
 const TIPOS: Record<string, TipoBien> = { consumible: "consumible", reutilizable: "reutilizable", activo: "activo", "activo fijo": "activo", equipo: "activo" };
@@ -57,7 +58,7 @@ function Importar() {
       const tipo = TIPOS[norm(r[iT] ?? "")] ?? "consumible";
       let codigo = (r[iK] ?? "").trim().toUpperCase(); const existe = !!codigo && api.producto.has(codigo);
       if (!existe && (!codigo || !/^[A-Z]{3}-[A-Z]{3}-\d{3}$/.test(codigo)) && subs.has(sub)) { const n = (usados.get(sub) ?? 0) + 1; usados.set(sub, n); codigo = `${sub}-${String(n).padStart(3, "0")}`; }
-      out.push({ codigo, nombre: nom, especificacion: (r[iE] ?? "").trim(), subcategoria: sub, tipo_bien: tipo, unidad: (r[iU] ?? "").trim() || "unidad", stock_minimo: Number(r[iM]) || 0, cantidad: Math.max(0, Math.round(Number((r[iC] ?? "").replace(",", "."))) || 0), nuevo: !existe,
+      out.push({ codigo, nombre: nom, especificacion: (r[iE] ?? "").trim(), subcategoria: sub, tipo_bien: tipo, unidad: (r[iU] ?? "").trim() || "unidad", stock_minimo: Math.max(0, Math.round(Number((r[iM] ?? "").replace(",", "."))) || 0), cantidad: Math.max(0, Math.round(Number((r[iC] ?? "").replace(",", "."))) || 0), nuevo: !existe,
         error: !subs.has(sub) ? `La subcategoría “${(r[iS] ?? "").trim() || "vacía"}” no existe` : undefined });
     }
     setFilas(out); setNombre(f.name);
@@ -72,8 +73,8 @@ function Importar() {
     const lote = buenas.map((f) => ({ codigo: f.codigo, nombre: f.nombre, especificacion: f.especificacion || null, subcategoria: f.subcategoria, tipo_bien: f.tipo_bien, unidad: f.unidad, stock_minimo: f.stock_minimo, activo: true }));
     for (let i = 0; i < lote.length; i += 50) {
       const { error } = await sb.from("productos").upsert(lote.slice(i, i + 50), { onConflict: "codigo" });
-      if (error) { setAvance(null); return aviso(`No se pudo importar: ${error.message}`, { tono: "error" }); }
-      setAvance(Math.round(((i + 50) / (lote.length + conCant.length)) * 100));
+      if (error) { setAvance(null); return aviso(`No se pudo importar: ${explicar(error.message)}`, { tono: "error" }); }
+      setAvance(Math.min(100, Math.round(((i + 50) / (lote.length + conCant.length)) * 100)));
     }
     let n = 0, malas = 0;
     if (lugar.mueble) for (const f of conCant) {
@@ -81,7 +82,7 @@ function Importar() {
       if (r.ok) n++; else malas++; setAvance(Math.round(((lote.length + n + malas) / (lote.length + conCant.length)) * 100));
     }
     setAvance(null); setFilas(null);
-    aviso(`Listo: ${lote.length} productos${n ? ` y ${n} cantidades` : ""}${malas ? `, ${malas} cantidades con problema` : ""}.`); await recargar();
+    aviso(`Listo: ${plural(lote.length, "producto", "productos")}${n ? ` y ${plural(n, "cantidad", "cantidades")}` : ""}${malas ? `, ${plural(malas, "cantidad", "cantidades")} con problema` : ""}.`); await recargar();
   };
 
   return (
@@ -89,18 +90,18 @@ function Importar() {
       <header><h2>Traer el Excel de ASTRA</h2><Insignia tono="info">Una sola vez</Insignia></header>
       <p className="sub" style={{ marginTop: 0 }}>En Google Sheets abre la hoja <b>PRODUCTOS</b> → Archivo → Descargar → Valores separados por comas (.csv) y súbela aquí. Si ya existe un código se actualiza; si es nuevo se crea. Se entienden las columnas Nombre, Especificación, Subcategoría, Tipo de bien, Unidad, Stock mínimo y (si la tienes) Cantidad.</p>
       {!filas ? (
-        <label className="subir"><Icono n="descargar" s={26} /><b>Elegir archivo CSV</b><span>o arrástralo hasta aquí</span><input type="file" accept=".csv,text/csv" hidden onChange={(e) => void leer(e.target.files?.[0])} /></label>
+        <label className="subir" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void leer(e.dataTransfer.files[0]); }}><Icono n="descargar" s={26} /><b>Elegir archivo CSV</b><span>o arrástralo hasta aquí</span><input type="file" accept=".csv,text/csv" hidden onChange={(e) => void leer(e.target.files?.[0])} /></label>
       ) : (
         <div className="pila">
           <div className="fila entre"><b>{nombre}</b><button className="btn fantasma chico" onClick={() => setFilas(null)}>Elegir otro</button></div>
-          <div className="fila junto"><Insignia tono="ok">{buenas.filter((f) => f.nuevo).length} nuevos</Insignia><Insignia tono="info">{buenas.filter((f) => !f.nuevo).length} se actualizan</Insignia>{filas.length - buenas.length > 0 && <Insignia tono="alerta" icono="alerta">{filas.length - buenas.length} con problema</Insignia>}</div>
+          <div className="fila junto"><Insignia tono="ok">{plural(buenas.filter((f) => f.nuevo).length, "nuevo", "nuevos")}</Insignia><Insignia tono="info">{buenas.filter((f) => !f.nuevo).length} se actualizan</Insignia>{filas.length - buenas.length > 0 && <Insignia tono="alerta" icono="alerta">{filas.length - buenas.length} con problema</Insignia>}</div>
           <div className="tabla-envoltura" style={{ maxHeight: 280, overflow: "auto", border: "1px solid var(--linea)", borderRadius: 12 }}>
             <table className="tabla"><thead><tr><th>Código</th><th>Nombre</th><th>Sub.</th><th>Tipo</th><th>Cant.</th></tr></thead><tbody>
-              {filas.slice(0, 60).map((f, i) => <tr key={i} style={f.error ? { background: "var(--alerta-fondo)" } : undefined}><td>{f.codigo || "—"}</td><td>{f.nombre}{f.error && <div className="sub" style={{ color: "#b00c4a" }}>{f.error}</div>}</td><td>{f.subcategoria}</td><td>{f.tipo_bien}</td><td>{f.cantidad || ""}</td></tr>)}
+              {filas.slice(0, 60).map((f, i) => <tr key={i} style={f.error ? { background: "var(--alerta-fondo)" } : undefined}><td>{f.codigo || "—"}</td><td>{f.nombre}{f.error && <div className="sub" style={{ color: "var(--senal-txt)" }}>{f.error}</div>}</td><td>{f.subcategoria}</td><td>{f.tipo_bien}</td><td>{f.cantidad || ""}</td></tr>)}
             </tbody></table>
           </div>
           {conCant.length > 0 && <div className="pila"><b>¿Dónde dejo las {conCant.length} cantidades por ahora?</b><p className="sub" style={{ margin: 0 }}>Elige un lugar de paso. Después las vas acomodando en el plano.</p><SelectorLugar valor={lugar} onCambio={setLugar} /></div>}
-          <button className="btn grande" disabled={avance != null || buenas.length === 0 || (conCant.length > 0 && !lugar.mueble)} onClick={() => void importar()}>{avance != null ? `Importando… ${avance}%` : `Importar ${buenas.length} productos`}</button>
+          <button className="btn grande" disabled={avance != null || buenas.length === 0 || (conCant.length > 0 && !lugar.mueble)} onClick={() => void importar()}>{avance != null ? `Importando… ${avance}%` : `Importar ${plural(buenas.length, "producto", "productos")}`}</button>
         </div>
       )}
     </section>
@@ -116,6 +117,7 @@ function Mantenimiento() {
   const hecho = async (cod: string) => { const r = await actualizar("activos", { ultimo_mantenimiento: hoy }, { codigo: cod }); if (!r.ok) return aviso(r.error, { tono: "error" }); aviso("Mantenimiento anotado."); await recargar(); };
   const programar = async (cod: string, dias: number) => { const r = await actualizar("activos", { mantenimiento_cada_dias: dias || null }, { codigo: cod }); if (!r.ok) return aviso(r.error, { tono: "error" }); await recargar(); };
   const sin = api.activos.filter((a) => !a.mantenimiento_cada_dias);
+  const [nuevo, setNuevo] = useState("");
   return (
     <section className="tarjeta">
       <header><h2>Mantenimiento de equipos</h2><small>{equipos.length} programados</small></header>
@@ -125,7 +127,7 @@ function Mantenimiento() {
           return <div key={a.codigo} className="fila-item" style={{ cursor: "default" }}>{p ? <IconoProducto p={p} tam={38} /> : <span />}<div><span className="t">{p?.nombre} · {a.codigo}</span><span className="s">Cada {a.mantenimiento_cada_dias} días · último {a.ultimo_mantenimiento ? fechaCorta(a.ultimo_mantenimiento) : "nunca"}</span></div><div className="fila junto">{venc && <Insignia tono="alerta" icono="alerta">Toca</Insignia>}<button className={`btn chico${venc ? "" : " sec"}`} onClick={() => void hecho(a.codigo)}>Hecho hoy</button></div></div>;
         })}</div>
       )}
-      {sin.length > 0 && <div className="fila" style={{ marginTop: 12 }}><select defaultValue="" onChange={(e) => { const [c, d] = e.target.value.split("|"); if (c) void programar(c, Number(d)); e.target.value = ""; }} aria-label="Programar mantenimiento"><option value="">+ Programar mantenimiento de un equipo…</option>{sin.map((a) => <optgroup key={a.codigo} label={`${api.producto.get(a.producto)?.nombre} · ${a.codigo}`}>{[30, 90, 180, 365].map((d) => <option key={d} value={`${a.codigo}|${d}`}>Cada {d} días</option>)}</optgroup>)}</select></div>}
+      {sin.length > 0 && <div className="fila" style={{ marginTop: 12 }}><div style={{ flex: "1 1 280px" }}><Elegir etiqueta="Programar mantenimiento" vacia="+ Programar mantenimiento de un equipo…" limpiar valor={nuevo} onCambio={setNuevo} opciones={sin.map((a) => ({ v: a.codigo, l: api.producto.get(a.producto)?.nombre ?? a.codigo, s: a.codigo }))} /></div>{nuevo && <div className="fila junto"><span className="sub">¿Cada cuánto?</span>{[30, 90, 180, 365].map((d) => <button key={d} type="button" className="btn chico sec" onClick={() => { void programar(nuevo, d); setNuevo(""); }}>{d === 365 ? "1 año" : `${d} días`}</button>)}</div>}</div>}
     </section>
   );
 }

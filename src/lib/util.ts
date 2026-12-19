@@ -4,6 +4,9 @@ const ZONA = "America/La_Paz";
 
 export const hoyISO = () => new Intl.DateTimeFormat("sv-SE", { timeZone: ZONA }).format(new Date());
 
+/** El día (en Bolivia) de una fecha con hora de la base: lo de las 9 de la noche sigue siendo de hoy. */
+export const diaDe = (iso: string) => (iso.length <= 10 ? iso : new Intl.DateTimeFormat("sv-SE", { timeZone: ZONA }).format(new Date(iso)));
+
 export function sumarDias(iso: string, dias: number) {
   const d = new Date(iso + "T12:00:00");
   d.setDate(d.getDate() + dias);
@@ -27,7 +30,8 @@ export function fechaDocumento(iso: string, conDia = false) {
 
 export function fechaLarga(iso: string) {
   const d = new Date(iso.length <= 10 ? iso + "T12:00:00" : iso);
-  return new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long", timeZone: ZONA }).format(d);
+  // sin coma: "sábado 19 de diciembre"
+  return new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long", timeZone: ZONA }).format(d).replace(",", "");
 }
 
 export function hora(iso: string) {
@@ -50,8 +54,16 @@ export function plural(n: number, uno: string, varios: string) {
   return `${n} ${n === 1 ? uno : varios}`;
 }
 
+/** La unidad en singular o plural según cuántos: "unidad", "unidades", "paquetes". */
+export const unidades = (n: number, u: string | null | undefined) => {
+  const t = (u || "unidad").trim();
+  if (n === 1 || /s$/i.test(t) || t.includes(".")) return t;
+  if (/z$/i.test(t)) return t.slice(0, -1) + "ces";
+  return /[lrndj]$/i.test(t) ? t + "es" : t + "s"; // unidad → unidades, par → pares; caja → cajas, kit → kits
+};
+
 export const inicial = (nombre: string) =>
-  nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+  nombre.split(/\s+/).filter((p) => /^[\p{L}\d]/u.test(p)).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 
 /** Texto sin tildes y en minúscula para buscar. */
 export const plano = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

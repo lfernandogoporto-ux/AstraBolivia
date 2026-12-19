@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDatos, type PrestamoVista } from "@/lib/datos";
-import { fechaCorta, fechaDocumento, fechaLarga, plano, plural, hoyISO } from "@/lib/util";
+import { fechaCorta, fechaDocumento, fechaLarga, plural, hoyISO, diaDe } from "@/lib/util";
 import { pdfActa, pdfPrestamos } from "@/lib/pdf";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
 import { Avatar, Hoja, Insignia, Segmentado, Vacio } from "./ui";
 import { useOperar } from "./Operar";
+import { buscar } from "@/lib/buscar";
+import { Parecido } from "./Elegir";
 
 type Vista = "abiertos" | "atrasados" | "historial";
 
@@ -23,18 +25,15 @@ export function Prestamos() {
   const [error, setError] = useState("");
   const puede = api.puede("admin", "directivo", "staff", "mentor");
 
-  const filtrar = (v: PrestamoVista) => {
-    const t = plano(q.trim());
-    return !t || plano(`${v.prestamo.quien} ${v.producto?.nombre ?? ""} ${v.institucion ?? ""} ${v.activo?.codigo ?? ""}`).includes(t);
-  };
-  const lista = useMemo(() => (vista === "atrasados" ? api.atrasados : api.abiertos).filter(filtrar), [api, vista, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hist = useMemo(() => api.prestamos.filter((p) => p.devolucion != null).slice(0, 80).map((p) => {
+  const { lista, parecido } = useMemo(() => buscar(vista === "atrasados" ? api.atrasados : api.abiertos, q,
+    (v) => [v.prestamo.quien, v.producto?.nombre, `${v.institucion ?? ""} ${v.activo?.codigo ?? ""} ${v.producto?.codigo ?? ""}`, v.salida?.uso]), [api, vista, q]);
+  const { lista: hist, parecido: histParecido } = useMemo(() => buscar(api.prestamos.filter((p) => p.devolucion != null).map((p) => {
     const s = api.movimiento.get(p.salida);
     const st = s?.stock_id ? api.stockPorId.get(s.stock_id) : undefined;
     const a = s?.activo ? api.activo.get(s.activo) : undefined;
     const prod = api.producto.get(a?.producto ?? st?.producto ?? "");
     return { p, s, prod, a };
-  }).filter((h) => !q.trim() || plano(`${h.p.quien} ${h.prod?.nombre ?? ""}`).includes(plano(q.trim()))), [api, q]);
+  }), q, (h) => [h.p.quien, h.prod?.nombre, `${h.a?.codigo ?? ""} ${h.prod?.codigo ?? ""} ${h.s?.institucion ?? ""}`]), [api, q]);
 
   // agrupa por persona para ver cuántas cosas tiene cada uno
   const porPersona = useMemo(() => {
@@ -59,31 +58,33 @@ export function Prestamos() {
           const st = sal?.stock_id ? api.stockPorId.get(sal.stock_id) : undefined, a = sal?.activo ? api.activo.get(sal.activo) : undefined;
           const prod = api.producto.get(a?.producto ?? st?.producto ?? "");
           return { quien: p.quien, que: `${prod?.nombre ?? ""}${a ? ` · ${a.codigo}` : ""}`, salio: fechaCorta(sal?.creado_en), volvio: fechaCorta(p.devuelto_en),
-            quedo: dev?.motivo?.startsWith("Volvió") ? dev.motivo.replace("Volvió ", "") : "Bien", tarde: !!p.devuelto_en && p.devuelto_en.slice(0, 10) > p.vuelve_el };
+            quedo: dev?.motivo?.startsWith("Volvió") ? dev.motivo.replace("Volvió ", "") : "Bien", tarde: !!p.devuelto_en && diaDe(p.devuelto_en) > p.vuelve_el };
         }),
       }, `prestamos-astra-${api.hoy}.pdf`);
     } catch { setError("No se pudo armar el PDF. Prueba de nuevo."); }
     setArmando(false);
   };
 
+  if (!puede) return <div className="pagina"><Vacio icono="candado" titulo="Los préstamos no se ven con esta cuenta" texto="Tu cuenta es para mirar el inventario. Quién tiene cada cosa lo ve el staff de ASTRA." /></div>;
   return (
     <div className="pagina">
       <div className="barra-filtros">
-        <Segmentado etiqueta="Qué ver" valor={vista} onCambio={setVista} opciones={[{ v: "abiertos", l: `Afuera (${api.abiertos.length})` }, { v: "atrasados", l: "Atrasados", n: api.atrasados.length }, { v: "historial", l: "Historial" }]} />
+        <Segmentado etiqueta="Qué ver" valor={vista} onCambio={setVista} opciones={[{ v: "abiertos", l: `${api.rol === "mentor" ? "Lo mío" : "Afuera"} (${api.abiertos.length})` }, { v: "atrasados", l: "Atrasados", n: api.atrasados.length }, { v: "historial", l: "Historial" }]} />
         <div className="fila junto" style={{ flex: "1 1 320px", justifyContent: "flex-end" }}>
           <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Persona, material o institución" aria-label="Buscar préstamos" /></div>
           <button className="btn sec" onClick={bajarLista} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando…" : "PDF"}</button>
         </div>
       </div>
-      {error && <p role="alert" className="sub" style={{ color: "#b00c4a", margin: "0 0 12px" }}>{error}</p>}
+      {error && <p role="alert" className="sub" style={{ color: "var(--senal-txt)", margin: "0 0 12px" }}>{error}</p>}
 
+      <Parecido q={q} hay={vista === "historial" ? histParecido : parecido} />
       {vista !== "historial" ? (
         lista.length === 0 ? <section className="tarjeta"><Vacio icono="check" titulo={vista === "atrasados" ? "Nadie debe nada" : "No hay nada prestado"} texto={q ? "Prueba con otra búsqueda." : "Cuando alguien se lleve algo con fecha de vuelta, aparece aquí."} /></section> : (
           <div className="grupos-prestamo">
             {porPersona.map(([quien, items]) => (
               <section key={quien} className="tarjeta grupo-pres">
                 <header>
-                  <div className="fila junto" style={{ flexWrap: "nowrap" }}><Avatar nombre={quien} tam={42} /><div><h2>{quien}</h2><small>{plural(items.length, "cosa", "cosas")}{items[0]?.institucion ? ` · ${items[0].institucion}` : ""}</small></div></div>
+                  <div className="fila junto" style={{ flexWrap: "nowrap" }}><Avatar nombre={quien} tam={42} /><div><h2>{quien}</h2><small>{plural(items.length, "cosa", "cosas")}{items[0]?.institucion && items[0].institucion !== quien ? ` · ${items[0].institucion}` : ""}</small></div></div>
                   <div className="fila junto">
                     {items.some((x) => x.atrasado) && <Insignia tono="alerta" icono="alerta">Atrasado</Insignia>}
                     <button className="btn chico fantasma" onClick={() => setActa(items)} aria-label={`Acta de préstamo de ${quien}`}><Icono n="reporte" s={16} />Acta</button>
@@ -95,7 +96,7 @@ export function Prestamos() {
                       {v.producto ? <IconoProducto p={v.producto} tam={40} /> : <span />}
                       <div>
                         <span className="t">{v.producto?.nombre}{v.cantidad > 1 ? ` ×${v.cantidad}` : ""}{v.activo ? ` · ${v.activo.codigo}` : ""}</span>
-                        <span className="s">{v.atrasado ? <b style={{ color: "var(--senal)" }}>{plural(v.diasAtraso, "día", "días")} de atraso</b> : `Vuelve el ${fechaCorta(v.prestamo.vuelve_el)}`}{v.salida?.uso ? ` · ${v.salida.uso}` : ""}</span>
+                        <span className="s">{v.atrasado ? <b style={{ color: "var(--senal-txt)" }}>{plural(v.diasAtraso, "día", "días")} de atraso</b> : `Vuelve el ${fechaCorta(v.prestamo.vuelve_el)}`}{v.salida?.uso ? ` · ${v.salida.uso}` : ""}</span>
                       </div>
                       <div className="fila junto">
                         {puede && <button className={`btn chico${v.atrasado ? "" : " sec"}`} onClick={() => operar({ tipo: "devolver", prestamo: v.prestamo.id })}>Devolver</button>}
@@ -110,11 +111,11 @@ export function Prestamos() {
       ) : (
         <section className="tarjeta sin-relleno">
           {hist.length === 0 ? <Vacio icono="reloj" titulo="Sin historial" /> : (
-            <div className="tabla-envoltura"><table className="tabla"><thead><tr><th>Quién</th><th>Qué</th><th>Salió</th><th>Volvió</th><th>Quedó</th></tr></thead><tbody>
-              {hist.map(({ p, s, prod, a }) => {
+            <div className="tabla-envoltura"><table className="tabla tabla-hist"><thead><tr><th>Quién</th><th>Qué</th><th>Salió</th><th>Volvió</th><th>Quedó</th></tr></thead><tbody>
+              {hist.slice(0, 80).map(({ p, s, prod, a }) => {
                 const dev = api.movimiento.get(p.devolucion!);
-                const tarde = p.devuelto_en && p.devuelto_en.slice(0, 10) > p.vuelve_el;
-                return <tr key={p.id}><td style={{ paddingLeft: 20 }}>{p.quien}</td><td>{prod?.nombre}{a ? ` · ${a.codigo}` : ""}{(s?.cantidad ?? 1) > 1 ? ` ×${s?.cantidad}` : ""}</td><td>{fechaCorta(s?.creado_en)}</td><td>{fechaCorta(p.devuelto_en)}{tarde && <Insignia tono="aviso">tarde</Insignia>}</td><td>{dev?.motivo?.startsWith("Volvió") ? <Insignia tono="alerta">{dev.motivo.replace("Volvió ", "")}</Insignia> : <Insignia tono="ok">Bien</Insignia>}</td></tr>;
+                const tarde = p.devuelto_en && diaDe(p.devuelto_en) > p.vuelve_el;
+                return <tr key={p.id}><td style={{ paddingLeft: 20 }}>{p.quien}</td><td>{prod?.nombre}{a ? ` · ${a.codigo}` : ""}{(s?.cantidad ?? 1) > 1 ? ` ×${s?.cantidad}` : ""}</td><td data-l="Salió">{fechaCorta(s?.creado_en)}</td><td data-l="Volvió">{fechaCorta(p.devuelto_en)}{tarde && <Insignia tono="aviso">tarde</Insignia>}</td><td>{dev?.motivo?.startsWith("Volvió") ? <Insignia tono="alerta">{dev.motivo.replace("Volvió ", "")}</Insignia> : <Insignia tono="ok">Bien</Insignia>}</td></tr>;
               })}
             </tbody></table></div>
           )}
@@ -142,7 +143,7 @@ function Acta({ items, onCerrar }: { items: PrestamoVista[]; onCerrar: () => voi
   const numero = String(Math.min(...items.map((x) => x.prestamo.id))).padStart(5, "0");
   const sale = items.map((x) => x.salida?.creado_en ?? hoyISO()).sort()[0]!;
   const vuelve = items.map((x) => x.prestamo.vuelve_el).sort().at(-1)!;
-  const dias = Math.max(1, Math.round((new Date(vuelve + "T12:00:00").getTime() - new Date(sale.slice(0, 10) + "T12:00:00").getTime()) / 864e5));
+  const dias = Math.max(1, Math.round((new Date(vuelve + "T12:00:00").getTime() - new Date(diaDe(sale) + "T12:00:00").getTime()) / 864e5));
   const usos = [...new Set(items.map((x) => x.salida?.uso).filter(Boolean))].join(" · ");
   const institucion = items.find((x) => x.institucion)?.institucion ?? null;
   const filas = items.map((x) => ({ codigo: x.activo?.codigo ?? x.producto?.codigo ?? "", nombre: x.producto?.nombre ?? "", detalle: x.activo?.notas ?? x.producto?.especificacion ?? "", cantidad: x.cantidad, estado: x.activo?.estado ?? "Bueno" }));
@@ -162,7 +163,7 @@ function Acta({ items, onCerrar }: { items: PrestamoVista[]; onCerrar: () => voi
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={`Acta de préstamo Nº ${numero}`} sub={`${plural(items.length, "cosa", "cosas")} · ${v.prestamo.quien}`} ancha
       pie={<><button className="btn sec" onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir</button><button className="btn" onClick={bajar} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : "Descargar PDF"}</button></>}>
-      {error && <p role="alert" className="sub" style={{ color: "#b00c4a" }}>{error}</p>}
+      {error && <p role="alert" className="sub" style={{ color: "var(--senal-txt)" }}>{error}</p>}
       <article className="acta">
         <header className="acta-cab">
           <div><small>ASTRA BOLIVIA</small><h3>Acta de préstamo de material</h3></div>

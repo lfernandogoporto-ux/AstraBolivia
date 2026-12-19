@@ -19,9 +19,10 @@ export interface Datos3D {
   resumen: Record<string, { nombre: string; unidades: number; alertas: number }>;
   selId?: string | null;
   diseno?: boolean;            // modo "Acomodar": los muebles se arrastran
+  publico?: boolean;           // portada: sin el nombre de la calle, y la página se sigue pudiendo bajar con la rueda o el dedo
 }
 export interface Eventos { onCuarto?: (letra: string) => void; onMueble?: (id: string) => void; onMover?: (id: string, x: number, y: number) => void; onGiro?: (si: boolean) => void }
-export interface Escena { actualizar(d: Datos3D): void; vista(v: "arriba" | "normal"): void; girar(si: boolean): void; destruir(): void }
+export interface Escena { actualizar(d: Datos3D): void; vista(v: "arriba" | "normal"): void; girar(si: boolean): void; /** Menos de 1 acerca, más de 1 aleja. */ acercar(k: number): void; /** Deja de dibujar mientras no se ve. */ pausar(si: boolean): void; destruir(): void }
 
 function pisoDe(g: CuartoGeo): [string, THREE.CanvasTexture, number] {
   const n = g.nombre;
@@ -174,6 +175,9 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = 1.38; controls.minPolarAngle = 0.05; controls.screenSpacePanning = true;
   controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches; controls.autoRotateSpeed = 0.55;
+  // en la portada: un dedo hacia los lados gira, hacia arriba o abajo baja la página; con dos dedos se acerca. La rueda siempre baja la página.
+  const sinRueda = (e: WheelEvent) => e.stopPropagation();
+  if (inicial.publico) { renderer.domElement.style.touchAction = "pan-y"; cont.addEventListener("wheel", sinRueda, { capture: true, passive: true }); }
   const parar = () => { if (controls.autoRotate) { controls.autoRotate = false; ev.onGiro?.(false); } };
   controls.addEventListener("start", parar);
   renderer.domElement.addEventListener("wheel", parar, { passive: true });
@@ -231,7 +235,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       for (const x of [-11, -3, 8, 15]) arbol(contenido, x, D / 2 + 1.2, 1.1, r);
       const vecino = (x: number, z: number, w: number, d: number, h: number) => { bloque(contenido, w, h, d, mat("#ebe7df", { r: 0.95 }), x, -0.05, z); bloque(contenido, w + 0.3, 0.12, d + 0.3, mat("#cdbfb2", { r: 0.9 }), x, h - 0.05, z); };
       vecino(-W / 2 - 7, -2, 9, 14, 2.6); vecino(W / 2 + 7, -1, 9, 16, 2.4); vecino(-6, D / 2 + 16, 12, 8, 2.6); vecino(9, D / 2 + 16, 10, 8, 3.2); vecino(2, -D / 2 - 8, 22, 9, 2.8);
-      etiqueta("Calle Damascos", "v3d-calle", new THREE.Vector3(-W / 2 + 4, 0.2, D / 2 + 5.3));
+      if (!datos.publico) etiqueta("Calle Damascos", "v3d-calle", new THREE.Vector3(-W / 2 + 4, 0.2, D / 2 + 5.3));
       // base del terreno (adoquín)
       bloque(contenido, W, 0.1, D, matPiso("lote", TEX.adoquin(), 2, W, D), 0, -0.1, 0); // arriba en 0: el pasto (0.02) y los caminos (0.045) quedan encima sin pelearse
     }
@@ -351,7 +355,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       }
       if (edificio && g.letra && !g.sinInventario) {
         const res = datos.resumen[g.letra];
-        const html = `<b class="v3d-letra">${esc(g.letra)}</b><span><strong>${esc(g.nombre)}</strong><small>${res ? `${res.unidades} cosas` : ""}</small></span>${res && res.alertas ? `<i class="v3d-alerta">${res.alertas}</i>` : ""}`;
+        const html = `<b class="v3d-letra">${esc(g.letra)}</b><span><strong>${esc(g.nombre)}</strong><small>${res ? `${res.unidades} ${res.unidades === 1 ? "cosa" : "cosas"}` : ""}</small></span>${res && res.alertas ? `<i class="v3d-alerta">${res.alertas}</i>` : ""}`;
         etiqueta(html, "v3d-cuarto", new THREE.Vector3(wx((rc.x0 + rc.x1) / 2), H + 0.15, wz((rc.z0 + rc.z1) / 2)), () => ev.onCuarto?.(g.letra), g.letra);
       }
     });
@@ -514,11 +518,12 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
   }
   const ro = new ResizeObserver(medir); ro.observe(cont);
 
-  let vivo = true;
+  let vivo = true, pausado = false;
   const suave = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
   const rebote = (k: number) => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
   function cuadro() {
     if (!vivo) return; requestAnimationFrame(cuadro);
+    if (pausado) return;
     const t = reloj.getElapsedTime();
     controls.update();
     for (const o of contenido.children) if (o.userData.pulso) { const s = o.userData.pulso * (1 + Math.sin(t * 4) * 0.08); o.scale.set(s, s, 1); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(t * 4) * 0.25; }
@@ -556,8 +561,10 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
     },
     vista(v) { parar(); encuadrar(v === "arriba"); },
     girar(si) { controls.autoRotate = si; },
+    acercar(k) { volarA(controls.target, THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * k, controls.minDistance, controls.maxDistance)); },
+    pausar(si) { pausado = si; },
     destruir() {
-      vivo = false; ro.disconnect(); controls.dispose();
+      vivo = false; ro.disconnect(); controls.dispose(); cont.removeEventListener("wheel", sinRueda, true);
       cont.removeEventListener("pointerdown", pDown, true); cont.removeEventListener("pointermove", pDrag); cont.removeEventListener("pointerup", pFin); cont.removeEventListener("pointercancel", pFin);
       renderer.domElement.removeEventListener("pointerup", pUp);
       renderer.domElement.removeEventListener("pointermove", pMove); renderer.domElement.removeEventListener("pointerleave", pLeave);

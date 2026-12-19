@@ -126,9 +126,9 @@ export function PlanoApp() {
             return (
               <Link key={a.letra} href={`/plano/${a.letra}`} className="cuarto-fila" onMouseEnter={() => setHover(a.letra)} onMouseLeave={() => setHover(null)}>
                 <span className="cuarto-ficha">{a.letra}</span>
-                <div className="textos"><b>{a.nombre}</b><small>{r ? `${r.unidades} cosas · ${plural(r.muebles, "mueble", "muebles")}` : ""}</small></div>
+                <div className="textos"><b>{a.nombre}</b><small>{r ? `${plural(r.unidades, "cosa", "cosas")} · ${plural(r.muebles, "mueble", "muebles")}` : ""}</small></div>
                 <div className="fila junto" style={{ gap: 6 }}>
-                  {r && r.cajasFuera > 0 && <Insignia tono="aviso">{r.cajasFuera} caja afuera</Insignia>}
+                  {r && r.cajasFuera > 0 && <Insignia tono="aviso">{plural(r.cajasFuera, "caja afuera", "cajas afuera")}</Insignia>}
                   {r && r.alertas > 0 && <Insignia tono="alerta" icono="alerta">{r.alertas}</Insignia>}
                   {resp.slice(0, 2).map((p) => p && <Avatar key={p.id} nombre={p.nombre} tam={28} />)}
                 </div>
