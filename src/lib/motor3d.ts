@@ -7,6 +7,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CUARTOS_GEO, PORTONES, type CuartoGeo, type Puerta } from "./plano";
 import { CAJA, COLS, D, H, H_LOTE, M, PISO, ROWS, S, TEX, W, arbol, arbusto, azar, banca, bloque, cantero, cohete, geo, maceta, mat, matPiso, pino, wx, wz, type Rect } from "./base3d";
 import { construirMueble, decorar, type Lugar, type MuebleDatos } from "./muebles3d";
+import { adornarPasillo } from "./adornos3d";
 
 export type { MuebleDatos, Item } from "./muebles3d";
 
@@ -138,7 +139,7 @@ function puertaHoja(p: THREE.Object3D, h: Hueco, rect: Rect | undefined) {
   const [cx, cz] = enMuro(h, (h.a + h.b) / 2);
   bloque(p, h.dir === "h" ? an : 0.2, 0.012, h.dir === "h" ? 0.2 : an, mat("#d8d2c6", { r: 0.5 }), cx, PISO, cz);
   if (doble && rect) { // gradas de la entrada, hacia el patio
-    for (let k = 0; k < 2; k++) { const [sx, sz] = enMuro(h, (h.a + h.b) / 2, 0.25 + k * 0.28); bloque(p, h.dir === "h" ? an + 0.5 - k * 0.2 : 0.3, PISO - k * 0.04, h.dir === "h" ? 0.3 : an + 0.5, mat("#cfc8bb", { r: 0.7 }), sx, 0, sz); }
+    for (let k = 0; k < 2; k++) { const [sx, sz] = enMuro(h, (h.a + h.b) / 2, 0.25 + k * 0.28); bloque(p, h.dir === "h" ? an + 0.5 - k * 0.2 : 0.3, PISO - k * 0.025, h.dir === "h" ? 0.3 : an + 0.5, mat("#cfc8bb", { r: 0.7 }), sx, 0, sz); }
   }
 }
 
@@ -224,7 +225,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       brillo.scale.setScalar(39); brillo.rotation.x = -Math.PI / 2; brillo.position.y = -0.3; contenido.add(brillo);
       const largoCalle = W + 22;
       bloque(contenido, largoCalle, 0.02, 7, matPiso("asfalto", TEX.asfalto(), 4, largoCalle, 7, 0.95), 0, -0.06, D / 2 + 1.8 + 3.5);
-      for (let x = -largoCalle / 2 + 1; x < largoCalle / 2 - 1; x += 3) bloque(contenido, 1.4, 0.005, 0.14, mat("#f2f2ee", { r: 0.6 }), x, -0.04, D / 2 + 5.3);
+      for (let x = -largoCalle / 2 + 1; x < largoCalle / 2 - 1; x += 3) bloque(contenido, 1.4, 0.005, 0.14, mat("#f2f2ee", { r: 0.6 }), x, -0.03, D / 2 + 5.3);
       bloque(contenido, largoCalle, 0.12, 1.6, matPiso("vereda", TEX.baldosa("vereda", [30, 8, 78], 4), 1.6, largoCalle, 1.6), 0, -0.06, D / 2 + 1.0);
       bloque(contenido, largoCalle, 0.14, 1.6, matPiso("vereda2", TEX.baldosa("vereda", [30, 8, 78], 4), 1.6, largoCalle, 1.6), 0, -0.06, D / 2 + 9.6);
       for (const x of [-11, -3, 8, 15]) arbol(contenido, x, D / 2 + 1.2, 1.1, r);
@@ -232,7 +233,7 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       vecino(-W / 2 - 7, -2, 9, 14, 2.6); vecino(W / 2 + 7, -1, 9, 16, 2.4); vecino(-6, D / 2 + 16, 12, 8, 2.6); vecino(9, D / 2 + 16, 10, 8, 3.2); vecino(2, -D / 2 - 8, 22, 9, 2.8);
       etiqueta("Calle Damascos", "v3d-calle", new THREE.Vector3(-W / 2 + 4, 0.2, D / 2 + 5.3));
       // base del terreno (adoquín)
-      bloque(contenido, W, 0.1, D, matPiso("lote", TEX.adoquin(), 2, W, D), 0, -0.08, 0);
+      bloque(contenido, W, 0.1, D, matPiso("lote", TEX.adoquin(), 2, W, D), 0, -0.1, 0); // arriba en 0: el pasto (0.02) y los caminos (0.045) quedan encima sin pelearse
     }
 
     // pisos y patios
@@ -290,14 +291,14 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       const geoDe = (n: string) => rects[CUARTOS_GEO.findIndex((g) => g.nombre === n)]!;
       const pl = geoDe("Patio con plantas");
       for (let z = pl.z0 + 0.8; z < pl.z1 - 0.6; z += 1.6) { cantero(contenido, wx(pl.x0 + 0.6), wz(z), 0.8, 1.2, r); arbusto(contenido, wx(pl.x1 - 0.5), wz(z + 0.4), 1.1, r); }
-      for (let z = pl.z0 + 0.5; z < pl.z1; z += 0.7) { const pd = bloque(contenido, 0.55, 0.03, 0.4, mat("#cfc7b6", { r: 0.8 }), wx((pl.x0 + pl.x1) / 2 + Math.sin(z) * 0.3), 0.01, wz(z)); pd.rotation.y = r() * 0.4; }
+      for (let z = pl.z0 + 0.5; z < pl.z1; z += 0.7) { const pd = bloque(contenido, 0.55, 0.04, 0.4, mat("#cfc7b6", { r: 0.8 }), wx((pl.x0 + pl.x1) / 2 + Math.sin(z) * 0.3), 0.012, wz(z)); pd.rotation.y = r() * 0.4; }
       arbol(contenido, wx(pl.x0 + 1.4), wz(pl.z0 + 2.2), 1.2, r); arbol(contenido, wx(pl.x0 + 1.2), wz(pl.z1 - 2.5), 1.0, r);
       const gr = geoDe("Patio grande");
       // camino de piedra desde el portón a la entrada
       const ent = rects[CUARTOS_GEO.findIndex((g) => g.nombre === "Entrada")]!;
       const ex = (ent.x0 + ent.x1) / 2 - 0.2;
-      bloque(contenido, 1.8, 0.03, gr.z1 - gr.z0, matPiso("camino", TEX.adoquin(), 1.4, 1.8, gr.z1 - gr.z0), wx(ex), 0, wz((gr.z0 + gr.z1) / 2));
-      bloque(contenido, 1.4, 0.03, gr.z1 - gr.z0 - 1, matPiso("camino2", TEX.adoquin(), 1.4, 1.4, gr.z1 - gr.z0 - 1), wx(((PORTONES[1]!.desde + PORTONES[1]!.hasta) / 200) * W), 0, wz((gr.z0 + gr.z1) / 2 + 0.5));
+      bloque(contenido, 1.8, 0.045, gr.z1 - gr.z0, matPiso("camino", TEX.adoquin(), 1.4, 1.8, gr.z1 - gr.z0), wx(ex), 0, wz((gr.z0 + gr.z1) / 2));
+      bloque(contenido, 1.4, 0.045, gr.z1 - gr.z0 - 1, matPiso("camino2", TEX.adoquin(), 1.4, 1.4, gr.z1 - gr.z0 - 1), wx(((PORTONES[1]!.desde + PORTONES[1]!.hasta) / 200) * W), 0, wz((gr.z0 + gr.z1) / 2 + 0.5));
       pino(contenido, wx(gr.x0 + 2.2), wz(gr.z1 - 2.2), 1.5); pino(contenido, wx(gr.x0 + 5), wz(gr.z1 - 1.6), 1.15);
       arbol(contenido, wx(gr.x0 + 9.5), wz(gr.z0 + 2.4), 1.35, r); arbol(contenido, wx(gr.x1 - 2.2), wz(gr.z1 - 2), 1.2, r);
       for (let x = gr.x0 + 1; x < gr.x1 - 1; x += 1.4) if (Math.abs(x - ex) > 1.6 && Math.abs(x - ((PORTONES[1]!.desde + PORTONES[1]!.hasta) / 200) * W) > 1.4) arbusto(contenido, wx(x), wz(gr.z1 - 0.5), 0.9, r);
@@ -306,6 +307,9 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       banca(contenido, wx(gr.x0 + 9.5), wz(gr.z0 + 4.4), Math.PI); banca(contenido, wx(ex + 3.2), wz(gr.z0 + 4.2), -Math.PI / 2);
       const pc = rects[CUARTOS_GEO.findIndex((g, i) => g.nombre === "Patio" && i > 0 && rects[i]!.x0 > 5)]!;
       for (let k = 0; k < 4; k++) maceta(contenido, wx(pc.x0 + 0.5 + k * 0.9), 0.0, wz(pc.z1 - 0.4), 1.2, r);
+      // pasillos y entrada: cuadros del espacio, astronautas, un Saturno y plantas
+      const cuenta = { cuadros: 0, astronautas: 0, saturnos: 0 };
+      CUARTOS_GEO.forEach((g, i) => { if (clase(i) === "pasillo") adornarPasillo(contenido, i, rects[i]!, tramos, huecos, cuenta); });
       // etiquetas de espacios sin inventario
       CUARTOS_GEO.forEach((g, i) => {
         if (g.letra || /Pasillo|Baño|Entrada|Almacén|Lavandería/.test(g.nombre) || (g.nombre === "Patio" && rects[i]!.x1 - rects[i]!.x0 < 8)) return;
@@ -534,6 +538,8 @@ export function crearEscena(cont: HTMLElement, inicial: Datos3D, ev: Eventos): E
       camera.position.lerpVectors(vuelo.p0, vuelo.p1, e); controls.target.lerpVectors(vuelo.q0, vuelo.q1, e);
       if (k >= 1) vuelo = null;
     }
+    const cerca = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.03, 0.05, 1.5);
+    if (Math.abs(cerca - camera.near) > 0.01) { camera.near = cerca; camera.updateProjectionMatrix(); } // precisión de profundidad: sin parpadeo entre pisos
     renderer.render(scene, camera); etiquetas.render(scene, camera);
   }
 
