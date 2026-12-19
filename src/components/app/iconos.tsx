@@ -3,6 +3,8 @@ import type { Producto } from "@/lib/tipos";
 
 const TRAZOS = {
   menu: "M4 7h16M4 12h16M4 17h16",
+  sol: "M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  luna: "M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z",
   girar: "M20 12a8 8 0 11-2.3-5.6M20 4v4h-4",
   capas: "M3 8l9-4 9 4-9 4zM3 12.5l9 4 9-4M3 17l9 4 9-4",
   panel: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
