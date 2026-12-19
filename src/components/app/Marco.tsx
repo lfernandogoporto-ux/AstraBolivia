@@ -48,6 +48,7 @@ function Casco({ children }: { children: ReactNode }) {
   const [mas, setMas] = useState(false);
   const tema = useTema();
   const otroTema = tema === "oscuro" ? "claro" : "oscuro";
+  useEffect(() => { if (!mas) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMas(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [mas]);
   const [escaneando, setEscaneando] = useState(false);
   const cola = useSyncExternalStore(alCambiarCola, pendientes, () => 0);
 
@@ -105,6 +106,7 @@ function Casco({ children }: { children: ReactNode }) {
 
   return (
     <div className="app">
+      <a href="#contenido" className="saltar">Saltar al contenido</a>
       <aside className="riel" aria-label="Menú principal">
         <div className="riel-logo"><Image src="/logo-astra.webp" alt="ASTRA" width={30} height={30} priority /></div>
         <nav>
@@ -139,7 +141,7 @@ function Casco({ children }: { children: ReactNode }) {
           </div>
         </header>
         {cargando && <div className="pagina"><Esqueleto filas={5} /></div>}
-        <div hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</div>
+        <main id="contenido" tabIndex={-1} hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</main>
       </div>
       {mas && (
         <div className="menu-mas-fondo" onClick={() => setMas(false)}>

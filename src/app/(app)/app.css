@@ -53,7 +53,7 @@
 .buscador-boton:hover { border-color: #b8c4e2; box-shadow: var(--sombra-1); }
 .buscador-boton kbd { margin-left: auto; font: 600 11px var(--font-redhat); padding: 2px 6px; border-radius: 6px; background: var(--tiza); border: 1px solid var(--linea); color: var(--suave); }
 .estado-red { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--aviso-fondo); color: var(--aviso); }
-.pagina { padding: 24px; width: 100%; max-width: 1360px; margin: 0 auto; display: grid; gap: 20px; align-content: start; animation: entra var(--medio) backwards; }
+.pagina { padding: 24px; width: 100%; max-width: 1360px; margin: 0 auto; display: grid; gap: 20px; align-content: start; }
 @keyframes entra { from { opacity: 0; transform: translateY(8px); } }
 
 .tarjeta { background: #fff; border: 1px solid var(--linea); border-radius: 18px; box-shadow: var(--sombra-1); padding: 20px; min-width: 0; }
@@ -255,7 +255,7 @@
 .tarjeta-int { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px; border-radius: 14px; background: var(--tiza); }
 .tarjeta-int .cifra { margin-left: auto; font-size: 30px; }
 .estado-vuelta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.estado-vuelta button { display: grid; justify-items: center; gap: 6px; padding: 14px 6px; border-radius: 14px; border: 1.5px solid var(--linea); background: #fff; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--suave); transition: all var(--rapido); }
+.estado-vuelta button { display: grid; justify-items: center; gap: 6px; padding: 14px 6px; border-radius: 14px; border: 1.5px solid var(--linea); background: #fff; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--suave); transition: background var(--rapido), border-color var(--rapido), color var(--rapido), transform var(--rapido); }
 .estado-vuelta button.on.bueno { border-color: var(--ok); background: var(--ok-fondo); color: var(--ok); }
 .estado-vuelta button.on.revisar { border-color: #d19012; background: var(--aviso-fondo); color: var(--aviso); }
 .estado-vuelta button.on.dañado { border-color: var(--senal); background: var(--alerta-fondo); color: #b00c4a; }
@@ -387,6 +387,7 @@
 .plano-tarjeta { padding: 14px; }
 .plano-edificio { width: 100%; height: auto; display: block; border-radius: 14px; }
 .cuarto-g { cursor: pointer; outline: none; }
+.cuarto-g:focus-visible .cuarto-piso { stroke: var(--orbita); stroke-width: 1.2; }
 .cuarto-g.muerto { cursor: default; }
 .cuarto-piso {  stroke: #b9c5e0; stroke-width: .25; stroke-linejoin: round; transition: fill var(--rapido); }
 .cuarto-cuerpo { transition: transform var(--medio) cubic-bezier(.2, .8, .2, 1); }
@@ -579,7 +580,7 @@
 .kiosco-gente small { color: var(--suave); font-size: 14px; }
 .kiosco-pin { justify-items: center; text-align: center; max-width: 420px; }
 .pin-puntos { display: flex; gap: 18px; height: 22px; }
-.pin-puntos i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #b3bbd0; transition: all var(--rapido); }
+.pin-puntos i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #b3bbd0; transition: background var(--rapido), border-color var(--rapido), transform var(--rapido); }
 .pin-puntos i.on { background: var(--noche); border-color: var(--noche); transform: scale(1.1); }
 .pin-puntos.mal { animation: sacude .4s; }
 .pin-puntos.mal i { border-color: var(--senal); }
@@ -731,7 +732,7 @@
 .plano-tarjeta .v3d-caja { height: clamp(420px, 72vh, 820px); }
 @media (max-width: 640px) { .plano-tarjeta .v3d-caja, .v3d-sala .v3d-caja { height: 58vh; } }
 .v3d-cosa { padding: 2px 6px; border-radius: 6px; background: rgba(13,21,48,.86); color: #fff; font-size: 10px; font-weight: 600; white-space: nowrap; pointer-events: none; }
-.v3d-mueble.cambio { animation: v3d-cambio 1.2s ease-out 2; }
+.v3d-mueble.cambio { animation: v3d-cambio 700ms var(--fuera) 2; }
 @keyframes v3d-cambio { 30% { transform: scale(1.25); box-shadow: 0 0 0 4px rgba(31,157,107,.5); } }
 
 /* ---------- fondo espacial: la app flota sobre la galaxia (dos temas: oscuro y claro) ---------- */
@@ -764,12 +765,12 @@
 .tema-boton:active svg { transform: rotate(-40deg) scale(.85); }
 /* entrada suave de las tarjetas */
 @media (prefers-reduced-motion: no-preference) {
-  .pagina > * { animation: aparece 520ms var(--fuera) backwards; }
-  .pagina > *:nth-child(2) { animation-delay: 60ms; }
-  .pagina > *:nth-child(3) { animation-delay: 120ms; }
-  .pagina > *:nth-child(4) { animation-delay: 180ms; }
-  .pagina > *:nth-child(n+5) { animation-delay: 240ms; }
-  @keyframes aparece { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } }
+  .pagina > * { animation: aparece 260ms var(--fuera) backwards; }
+  .pagina > *:nth-child(2) { animation-delay: 40ms; }
+  .pagina > *:nth-child(3) { animation-delay: 70ms; }
+  .pagina > *:nth-child(4) { animation-delay: 95ms; }
+  .pagina > *:nth-child(n+5) { animation-delay: 115ms; }
+  @keyframes aparece { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } }
 }
 /* lo que se imprime o es "papel" (QR, acta, estantes dibujados, plano plano, carteles del 3D) siempre claro */
 body:has(.fondo-espacio) :is(.qr, .acta, .etq, .estante, .mesa-vista, .sala-marco, .v3d-cuarto, .v3d-mueble, .v3d-zona) {
@@ -888,3 +889,25 @@ body:has(.fondo-espacio.claro) .principal :where(.sub, .rotulo), body:has(.fondo
 body:has(.fondo-espacio.claro) .v3d-botones button { background: rgba(255, 255, 255, .95); color: #0d1530; border: 1px solid rgba(13, 21, 48, .1); }
 body:has(.fondo-espacio.claro) .v3d-botones button.on { background: var(--noche); color: #fff; }
 body:has(.fondo-espacio.claro) .v3d-caja { background: radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, .9), rgba(214, 224, 250, .85) 75%); box-shadow: inset 0 0 0 1px rgba(13, 21, 48, .06); }
+
+/* accesibilidad y toque (revisión con web-design-guidelines) */
+:is(.app, .hoja-fondo, .kiosco, .menu-mas-fondo) :is(button, a, [tabindex]:not([tabindex="-1"]), summary):focus-visible { outline: 3px solid #7fa6ff; outline-offset: 2px; border-radius: 12px; }
+:is(.app, .hoja-fondo, .kiosco, .menu-mas-fondo) :is(button, a, input, select, textarea, label) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.saltar { position: fixed; top: 10px; left: 10px; z-index: 100; padding: 10px 16px; border-radius: 12px; background: var(--orbita); color: #fff; font-weight: 700; text-decoration: none; transform: translateY(-160%); transition: transform var(--rapido); }
+.saltar:focus-visible { transform: none; }
+.menu-mas { overscroll-behavior: contain; max-height: 92dvh; overflow-y: auto; }
+.cabecera h1, .saludo h2, .hoja-cab h2 { text-wrap: balance; }
+.caja-foto { width: 84px; height: 84px; object-fit: cover; }
+
+/* pulido de movimiento (revisión con emil-design-eng) */
+:root { --cajon: cubic-bezier(.32, .72, 0, 1); }
+.hoja, .menu-mas { animation-timing-function: var(--cajon); }
+.buscar { animation: buscar-aparece 140ms var(--fuera) both; }
+@keyframes buscar-aparece { from { opacity: 0; transform: scale(.98); } }
+/* en pantallas táctiles no hay "hover": nada se queda levantado después de tocar */
+@media (hover: none), (pointer: coarse) {
+  .kpi:hover, .cuarto-fila:hover, .celda-prod:hover, .celda-caja:hover, .tarjeta.persona:hover, .m-estante:hover, .m-otro:hover, .m-mesa:hover { transform: none; }
+  body:has(.fondo-espacio) .kpi:hover { transform: none; }
+}
+/* cambio de tema: fundido suave */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 300ms; animation-timing-function: var(--fuera); }
