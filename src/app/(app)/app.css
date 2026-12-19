@@ -911,3 +911,90 @@ body:has(.fondo-espacio.claro) .v3d-caja { background: radial-gradient(ellipse a
 }
 /* cambio de tema: fundido suave */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 300ms; animation-timing-function: var(--fuera); }
+
+/* ---------- Vitrina: lo que hay, en tarjetas como una tienda ---------- */
+.vitrina { margin-top: 20px; display: grid; gap: 14px; min-width: 0; }
+.vit-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.vit-cab h2 { font-size: 22px; }
+.vit-cab .sub { margin: 4px 0 0; }
+.vit-resumen { display: flex; gap: 8px; flex-wrap: wrap; }
+.vit-resumen span { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--linea); font-size: 13px; color: var(--suave); }
+.vit-resumen b { font-size: 20px; color: var(--tinta); }
+.vit-resumen .falta b { color: var(--senal); }
+.vit-cajas { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.vit-caja { flex: none; scroll-snap-align: start; display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 14px; border: 1px solid var(--linea); background: #fff; color: var(--tinta); cursor: pointer; text-align: left; font: inherit; transition: border-color var(--rapido), transform 160ms cubic-bezier(.23, 1, .32, 1); }
+.vit-caja:active { transform: scale(.97); }
+.vit-caja span { display: grid; gap: 1px; }
+.vit-caja b { font-size: 14px; white-space: nowrap; }
+.vit-caja small { font-size: 12px; color: var(--suave); white-space: nowrap; }
+.vit-caja.fuera { border-style: dashed; }
+.vit-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.vit-filtros .campo-buscar { max-width: none; }
+.vit-orden { display: inline-flex; align-items: center; gap: 4px; height: 46px; padding-left: 12px; border: 1px solid var(--linea); border-radius: 14px; background: #fff; color: var(--suave); }
+.vit-orden select { border: 0 !important; box-shadow: none !important; background: transparent !important; height: 44px !important; width: auto !important; padding: 0 10px 0 4px !important; font-size: 14.5px; }
+.fila-chips { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.vitrina .chips-fila .rotulo { flex-basis: auto; }
+.vitrina .chips { min-width: 0; max-width: 100%; }
+.vitrina .chip { white-space: nowrap; flex: none; }
+
+.vit-rejilla { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 14px; }
+.vit-tarjeta { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 1px solid var(--linea); border-radius: 18px; overflow: hidden; box-shadow: var(--sombra-1); content-visibility: auto; contain-intrinsic-size: 260px 380px; transition: transform 200ms cubic-bezier(.23, 1, .32, 1), box-shadow 200ms ease, border-color 200ms ease; }
+.vit-foto { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; width: 100%; padding: 0; border: 0; cursor: pointer; background: radial-gradient(120% 95% at 50% 12%, #ffffff 0%, #edf2ff 58%, #d9e3fb 100%); overflow: hidden; }
+.vit-foto .ico-prod { filter: drop-shadow(0 12px 12px rgba(13, 21, 48, .2)); transition: transform 300ms cubic-bezier(.23, 1, .32, 1); }
+.vit-foto .ico-foto { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 0; }
+.est-agotado .vit-foto .ico-prod { opacity: .5; filter: grayscale(.7); }
+.vit-estado, .vit-sello, .vit-precio { position: absolute; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .01em; }
+.vit-estado { top: 10px; left: 10px; background: #d8f6e9; color: #08704b; }
+.vit-estado.bajo { background: #fff0d2; color: #8f5300; }
+.vit-estado.agotado { background: #e0115f; color: #fff; }
+.vit-sello { top: 10px; right: 10px; background: #0d1530; color: #fff; }
+.vit-precio { bottom: 10px; right: 10px; height: 28px; background: #fff; color: #0d1530; font-size: 13px; box-shadow: 0 6px 14px -6px rgba(13, 21, 48, .4); }
+.vit-cuerpo { flex: 1; display: grid; align-content: start; gap: 3px; padding: 12px 14px 4px; min-width: 0; }
+.vit-cuerpo h3 { font-size: 15.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vit-spec { margin: 0; font-size: 12.5px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vit-cant { margin: 6px 0 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; font-size: 13px; color: var(--suave); }
+.vit-cant b { font-size: 24px; line-height: 1; color: var(--tinta); }
+.est-bajo .vit-cant b { color: var(--aviso); }
+.est-agotado .vit-cant b { color: var(--senal); }
+.vit-lugares { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-width: 0; }
+.vit-lugar { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 26px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--linea); background: var(--tiza); color: var(--tinta); font: 600 12px/1 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.vit-lugar { cursor: pointer; transition: border-color var(--rapido), color var(--rapido); }
+button.vit-lugar:hover { border-color: var(--orbita); color: var(--orbita); }
+.vit-lugar svg { flex: none; color: var(--orbita); }
+.vit-lugar.mas { color: var(--suave); }
+.vit-pie { display: flex; gap: 8px; padding: 10px 14px 14px; }
+.vit-pie .btn { flex: 1; }
+.vit-pie-n { text-align: center; margin: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .vit-tarjeta:hover { transform: translateY(-3px); border-color: rgba(47, 107, 255, .45); box-shadow: 0 20px 40px -20px rgba(47, 107, 255, .6); }
+  .vit-tarjeta:hover .vit-foto .ico-prod { transform: scale(1.07) translateY(-2px); }
+  .vit-caja:hover { border-color: rgba(47, 107, 255, .5); }
+}
+@media (max-width: 640px) {
+  .vit-cab h2 { font-size: 19px; }
+  .vit-resumen { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+  .vit-resumen span { flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 10px; font-size: 12px; }
+  .vit-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .vit-foto { aspect-ratio: 1; }
+  .vit-foto .ico-prod { width: 76px; height: 76px; }
+  .vit-cuerpo { padding: 10px 10px 2px; }
+  .vit-cuerpo h3 { font-size: 14.5px; }
+  .vit-cant b { font-size: 20px; }
+  .vit-pie { flex-direction: column; gap: 6px; padding: 8px 10px 10px; }
+  .vitrina .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 2px; }
+  .vitrina .chips-fila { flex-wrap: nowrap; min-width: 0; }
+  .vitrina .fila-chips > * { min-width: 0; max-width: 100%; }
+  .vit-cajas { scrollbar-width: none; }
+  .vit-filtros .campo-buscar { min-width: 0; flex-basis: 100%; }
+  .vit-orden { width: 100%; }
+  .vit-orden select { flex: 1; }
+}
+body:has(.fondo-espacio.oscuro) :is(.vit-tarjeta, .vit-caja, .vit-resumen span, .vit-orden) { background: var(--vidrio); border-color: var(--linea); }
+body:has(.fondo-espacio.oscuro) .vit-foto { background: radial-gradient(120% 95% at 50% 10%, #f6f8ff 0%, #dbe4fb 58%, #bccaf0 100%); }
+body:has(.fondo-espacio.oscuro) .vit-orden select option { background: #101e4c; }
+body:has(.fondo-espacio.claro) :is(.vit-tarjeta, .vit-caja, .vit-resumen span, .vit-orden) { background: rgba(255, 255, 255, .97); border-color: rgba(120, 130, 200, .18); }
+body:has(.fondo-espacio.claro) .vit-tarjeta { box-shadow: 0 1px 0 #fff inset, 0 18px 44px -24px rgba(60, 50, 140, .35); }
+/* En fondo oscuro los dibujos de productos van sobre una miniatura clara, como en una tienda, para que se vean los de color oscuro. */
+body:has(.fondo-espacio.oscuro) :is(.principal, .hoja, .kiosco) .ico-prod:not(.vit-foto .ico-prod):not(.estante .ico-prod):not(.mesa-vista .ico-prod) {
+  background: linear-gradient(160deg, #f4f7ff 0%, #d3ddf6 100%); border-radius: 24%; padding: 4px; box-sizing: border-box; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
+}
