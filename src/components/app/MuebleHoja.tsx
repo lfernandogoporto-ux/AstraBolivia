@@ -1,16 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useDatos } from "@/lib/datos";
 import { actualizar, borrar, insertar, llamar, subirFoto } from "@/lib/acciones";
 import { TIPOS_MUEBLE, type Activo, type Caja, type Mueble } from "@/lib/tipos";
-import { hace, fechaCorta, plano } from "@/lib/util";
+import { hace, fechaCorta, plural } from "@/lib/util";
 import { CajaIso, Icono, IconoProducto } from "./iconos";
 import { Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Segmentado, useAviso } from "./ui";
 import { SelectorLugar, lugarVacio, useOperar, type Lugar } from "./Operar";
+import { buscar, camposProducto } from "@/lib/buscar";
+import { Parecido } from "./Elegir";
 
-const TAM_CAJA: Record<string, number> = { pequena: 15, mediana: 20, grande: 27 };
+const TAM_CAJA: Record<string, number> = { S: 15, M: 20, L: 27 }; // S, M y L: así lo guarda la base
+const TAMANOS = [{ v: "S", l: "Pequeña" }, { v: "M", l: "Mediana" }, { v: "L", l: "Grande" }];
 const COLORES = ["#c8a06a", "#dfe9f7", "#2f6bff", "#222222", "#e0262e", "#2ea84a", "#ffd000", "#cfe8ff"];
 const TIPOS_CAJA = [["caja", "Caja"], ["maleta", "Maleta o estuche"], ["organizador", "Organizador"], ["carton", "Cartón"], ["frasco", "Tarro"]] as const;
 
@@ -24,7 +27,7 @@ export function MuebleHoja({ mueble: m, cajaId, onCerrar }: { mueble: Mueble; ca
   const caja = cajaSel ? api.caja.get(cajaSel) : undefined;
   const verificar = async () => {
     const r = await llamar<number>("stock_verificar", { p_stocks: filas.map((s) => s.id) });
-    aviso(r.ok ? `Verificaste ${filas.length} lugares.` : r.error, { tono: r.ok ? "ok" : "error" });
+    aviso(r.ok ? `Verificaste ${plural(filas.length, "lugar", "lugares")}.` : r.error, { tono: r.ok ? "ok" : "error" });
   };
   return (
     <>
@@ -76,7 +79,7 @@ function Estante({ m, onCaja, onPoner }: { m: Mueble; onCaja: (id: string) => vo
                     {cs.map((c) => (
                       <button key={c.id} type="button" className={`celda-caja${c.fuera_desde ? " fuera" : ""}`} onClick={() => onCaja(c.id)}>
                         <CajaIso color={c.color} tipo={c.tipo} tam={46} fuera={!!c.fuera_desde} /><span>{c.nombre}</span>
-                        <small>{c.fuera_desde ? `Con ${c.fuera_con}` : `${(api.stockDeCaja.get(c.id) ?? []).length} cosas`}</small>
+                        <small>{c.fuera_desde ? `Con ${c.fuera_con}` : plural((api.stockDeCaja.get(c.id) ?? []).length, "cosa", "cosas").replace(/^0 cosas$/, "vacía")}</small>
                       </button>
                     ))}
                     {items.map((s) => { const p = api.producto.get(s.producto); if (!p) return null; const est = api.estado(p); return (
@@ -143,7 +146,7 @@ function Mesa({ m, onCaja, onPoner, cajaId }: { m: Mueble; onCaja: (id: string) 
         {nivel === 2 && <span className="mesa-debajo">Debajo de la mesa</span>}
         {cajas.map((c) => {
           const p = posDe(c, sinPos.indexOf(c), sinPos.length);
-          const px = TAM_CAJA[c.tamano ?? "mediana"] ?? 20;
+          const px = TAM_CAJA[c.tamano ?? "M"] ?? 20;
           return (
             <div key={c.id} role="button" tabIndex={0} className={`mesa-caja${c.fuera_desde ? " fuera" : ""}${cajaId === c.id ? " pulso" : ""}${esStaff ? " arrastrable" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%`, ["--t" as string]: `${px}cqw` }}
               onPointerDown={(e) => arrastrar(e, c.id, "caja", p, () => onCaja(c.id))} onKeyDown={(e) => { if (e.key === "Enter") onCaja(c.id); }} aria-label={`${c.nombre}${c.fuera_desde ? `, afuera con ${c.fuera_con}` : ""}`}>
@@ -177,9 +180,11 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
   const puede = api.puede("admin", "directivo", "staff", "mentor");
   const m = api.mueble.get(c.mueble_id);
   const [nuevo, setNuevo] = useState(false);
-  const [f, setF] = useState({ nombre: c.nombre, tipo: c.tipo, color: c.color ?? "#c8a06a", tamano: c.tamano ?? "mediana", medidas: c.medidas ?? "", foto_url: c.foto_url ?? "" });
+  const [f, setF] = useState({ nombre: c.nombre, tipo: c.tipo, color: c.color ?? "#c8a06a", tamano: c.tamano ?? "M", medidas: c.medidas ?? "", foto_url: c.foto_url ?? "" });
   const [dest, setDest] = useState<Lugar>(lugarVacio(m?.ambiente ?? "D"));
 
+  const [ocupado, setOcupado] = useState(false);
+  const unaVez = async (f: () => Promise<unknown>) => { setOcupado(true); try { await f(); } finally { setOcupado(false); } };
   const guardar = async () => {
     const r = await actualizar("cajas", { nombre: f.nombre.trim(), tipo: f.tipo, color: f.color, tamano: f.tamano, medidas: f.medidas.trim() || null, foto_url: f.foto_url || null }, { id: c.id });
     if (!r.ok) return aviso(r.error, { tono: "error" });
@@ -228,11 +233,11 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
         <div className="pila">
           <Campo etiqueta="Nombre"><input type="text" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></Campo>
           <Campo etiqueta="Qué clase de caja es"><Chips etiqueta="Clase" valor={f.tipo} onCambio={(v) => setF({ ...f, tipo: v })} opciones={TIPOS_CAJA.map(([v, l]) => ({ v, l }))} /></Campo>
-          <Campo etiqueta="Tamaño en la mesa"><Chips etiqueta="Tamaño" valor={f.tamano} onCambio={(v) => setF({ ...f, tamano: v })} opciones={[{ v: "pequena", l: "Pequeña" }, { v: "mediana", l: "Mediana" }, { v: "grande", l: "Grande" }]} /></Campo>
+          <Campo etiqueta="Tamaño en la mesa"><Chips etiqueta="Tamaño" valor={f.tamano} onCambio={(v) => setF({ ...f, tamano: v })} opciones={TAMANOS} /></Campo>
           <Campo etiqueta="Color"><div className="colores">{COLORES.map((col) => <button key={col} type="button" aria-label={col} aria-pressed={f.color === col} className={f.color === col ? "on" : ""} style={{ background: col }} onClick={() => setF({ ...f, color: col })} />)}</div></Campo>
           <Campo etiqueta="Medidas (opcional)"><input type="text" value={f.medidas} placeholder="Ej.: 40 × 30 × 20 cm" onChange={(e) => setF({ ...f, medidas: e.target.value })} /></Campo>
           <div className="fila"><label className="btn sec chico"><Icono n="camara" s={16} />{f.foto_url ? "Cambiar foto" : "Poner foto"}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void subir(e.target.files?.[0])} /></label>{f.foto_url && <button className="btn fantasma chico" onClick={() => setF({ ...f, foto_url: "" })}>Quitar</button>}</div>
-          <button className="btn" onClick={() => void guardar()} disabled={f.nombre.trim().length < 2}>Guardar</button>
+          <button className="btn" onClick={() => void unaVez(guardar)} disabled={ocupado || f.nombre.trim().length < 2}>{ocupado ? "Guardando…" : "Guardar"}</button>
           <Mantener onConfirmar={() => void eliminar()}>Mantén apretado para borrar la caja</Mantener>
         </div>
       )}
@@ -241,7 +246,7 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
         <div className="pila">
           <p className="sub" style={{ margin: 0 }}>Lo que tiene adentro se va con ella.</p>
           <SelectorLugar valor={dest} onCambio={setDest} />
-          <button className="btn" disabled={!dest.mueble} onClick={() => void mover()}>Mover aquí</button>
+          <button className="btn" disabled={ocupado || !dest.mueble} onClick={() => void unaVez(mover)}>Mover aquí</button>
         </div>
       )}
     </Hoja>
@@ -254,9 +259,10 @@ export function PonerAqui({ m, lado, nivel, pos, caja, soloProducto, onCerrar }:
   const aviso = useAviso();
   const [modo, setModo] = useState<"producto" | "caja">(soloProducto ? "producto" : "producto");
   const [q, setQ] = useState(""); const [sel, setSel] = useState(""); const [cant, setCant] = useState(1);
-  const [nombre, setNombre] = useState(""); const [tipo, setTipo] = useState("caja"); const [color, setColor] = useState("#c8a06a"); const [tam, setTam] = useState("mediana");
+  const [nombre, setNombre] = useState(""); const [tipo, setTipo] = useState("caja"); const [color, setColor] = useState("#c8a06a"); const [tam, setTam] = useState("M");
   const [envia, setEnvia] = useState(false);
-  const lista = api.productos.filter((p) => p.activo && p.tipo_bien !== "activo" && (!q.trim() || plano(`${p.nombre} ${p.codigo}`).includes(plano(q.trim())))).slice(0, 30);
+  const { lista: todos, parecido } = useMemo(() => buscar(api.productos.filter((p) => p.activo && p.tipo_bien !== "activo"), q, (p) => camposProducto(api, p)), [api, q]);
+  const lista = todos.slice(0, 30);
 
   const guardar = async () => {
     setEnvia(true);
@@ -277,6 +283,7 @@ export function PonerAqui({ m, lado, nivel, pos, caja, soloProducto, onCerrar }:
       {modo === "producto" ? (
         <>
           <div className="campo-buscar"><Icono n="buscar" s={18} /><input aria-label="Buscar producto" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca el producto" autoFocus /></div>
+          <Parecido q={q} hay={parecido} />
           <div className="lugares" style={{ maxHeight: 260, overflowY: "auto" }}>{lista.map((p) => <button key={p.codigo} type="button" className={sel === p.codigo ? "on" : ""} onClick={() => setSel(p.codigo)}><span><IconoProducto p={p} tam={28} />{p.nombre}</span><small>{p.codigo}</small></button>)}</div>
           <Campo etiqueta="Cuántos hay"><Cantidad valor={cant} onCambio={setCant} grande /></Campo>
         </>
@@ -284,7 +291,7 @@ export function PonerAqui({ m, lado, nivel, pos, caja, soloProducto, onCerrar }:
         <>
           <Campo etiqueta="Nombre de la caja"><input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Caja de herramientas" autoFocus /></Campo>
           <Campo etiqueta="Clase"><Chips etiqueta="Clase" valor={tipo} onCambio={setTipo} opciones={TIPOS_CAJA.map(([v, l]) => ({ v, l }))} /></Campo>
-          <Campo etiqueta="Tamaño"><Chips etiqueta="Tamaño" valor={tam} onCambio={setTam} opciones={[{ v: "pequena", l: "Pequeña" }, { v: "mediana", l: "Mediana" }, { v: "grande", l: "Grande" }]} /></Campo>
+          <Campo etiqueta="Tamaño"><Chips etiqueta="Tamaño" valor={tam} onCambio={setTam} opciones={TAMANOS} /></Campo>
           <Campo etiqueta="Color"><div className="colores">{COLORES.map((col) => <button key={col} type="button" aria-label={col} className={color === col ? "on" : ""} style={{ background: col }} onClick={() => setColor(col)} />)}</div></Campo>
         </>
       )}

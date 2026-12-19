@@ -5,7 +5,7 @@ import { useDatos } from "@/lib/datos";
 import { actualizar, borrar, insertar } from "@/lib/acciones";
 import { ESQUINAS, FORMAS } from "@/lib/plano";
 import { GUARDA, TIPOS_MUEBLE, type Mueble, type TipoMueble } from "@/lib/tipos";
-import { Campo, Cantidad, Chips, Hoja, Mantener, useAviso } from "./ui";
+import { Campo, Cantidad, Chips, Hoja, Mantener, useAviso, Numero } from "./ui";
 import { Icono } from "./iconos";
 
 const PREFIJO: Record<TipoMueble, string> = { repisa_colgada: "RC", estante: "E", repisa: "R", mueble: "M", cajonera: "CA", zona_piso: "Z", mesa: "MS", silla: "S", tv: "TV", pizarra: "PZ", tablero: "TB" };
@@ -52,8 +52,8 @@ export function FormMueble({ mueble, letra, onCerrar }: { mueble?: Mueble; letra
       </Campo>
       <Campo etiqueta="Nombre (opcional)"><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} placeholder="Ej.: Estante de pinturas" /></Campo>
       <div className="dos">
-        <Campo etiqueta="Ancho en el plano"><input type="number" min={1} max={100} step={0.5} value={f.ancho} onChange={(e) => poner("ancho", Number(e.target.value))} /></Campo>
-        <Campo etiqueta="Largo en el plano"><input type="number" min={1} max={100} step={0.5} value={f.fondo} onChange={(e) => poner("fondo", Number(e.target.value))} /></Campo>
+        <Campo etiqueta="Ancho en el plano"><Numero min={1} max={100} valor={f.ancho} onCambio={(v) => poner("ancho", v)} /></Campo>
+        <Campo etiqueta="Largo en el plano"><Numero min={1} max={100} valor={f.fondo} onCambio={(v) => poner("fondo", v)} /></Campo>
       </div>
       {f.tipo === "silla" && <Campo etiqueta="Hacia dónde mira" ayuda="Si lo dejas en automático, mira a la mesa más cercana."><Chips etiqueta="Dirección" valor={String(f.angulo ?? "auto")} onCambio={(v) => poner("angulo", v === "auto" ? null : Number(v))} opciones={[{ v: "auto", l: "Automático" }, { v: "0", l: "Arriba" }, { v: "90", l: "Derecha" }, { v: "180", l: "Abajo" }, { v: "270", l: "Izquierda" }]} /></Campo>}
       {f.tipo === "mesa" && (

@@ -7,13 +7,14 @@ import { Chips, Qr, Vacio } from "./ui";
 import { Icono } from "./iconos";
 import { HOJA, pdfEtiquetas, type TamEtiqueta } from "@/lib/pdf";
 import { hoyISO } from "@/lib/util";
+import { buscar } from "@/lib/buscar";
+import { Parecido } from "./Elegir";
 
 type Clase = "cajas" | "muebles" | "equipos" | "productos";
 type Vista = "todo" | Clase;
 const CLASES: Clase[] = ["cajas", "muebles", "equipos", "productos"];
 const NOMBRE: Record<Clase, [string, string]> = { cajas: ["caja", "Cajas"], muebles: ["mueble", "Muebles"], equipos: ["equipo", "Equipos"], productos: ["producto", "Productos"] };
 type Fila = { clave: string; clase: Clase; id: string; titulo: string; sub: string; lugar: string };
-const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function Etiquetas() {
   const { api } = useDatos();
@@ -38,8 +39,7 @@ export function Etiquetas() {
     ];
   }, [api]);
 
-  const busca = sinTildes(q.trim());
-  const visibles = todas.filter((x) => (vista === "todo" || x.clase === vista) && (!busca || sinTildes(`${x.titulo} ${x.sub}`).includes(busca)));
+  const { lista: visibles, parecido } = useMemo(() => buscar(todas.filter((x) => vista === "todo" || x.clase === vista), q, (x) => [x.titulo, x.sub, x.lugar]), [todas, vista, q]);
   const marcadas = todas.filter((x) => sel.has(x.clave));
   const cuenta = (c: Clase) => marcadas.filter((x) => x.clase === c).length;
   const visiblesMarcadas = visibles.filter((x) => sel.has(x.clave)).length;
@@ -68,16 +68,17 @@ export function Etiquetas() {
         <Chips etiqueta="Qué mostrar" valor={vista} onCambio={setVista} opciones={[{ v: "todo" as Vista, l: "Todo", n: marcadas.length || undefined }, ...CLASES.map((c) => ({ v: c as Vista, l: NOMBRE[c][1], n: cuenta(c) || undefined }))]} />
         <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o código" aria-label="Buscar qué etiquetar" /></div>
         <div className="fila junto">
-          <button className="btn sec" disabled={!visibles.length} onClick={marcarVisibles}>{visibles.length && visiblesMarcadas === visibles.length ? "Desmarcar estos" : `Marcar ${vista === "todo" && !busca ? "todo" : "estos"} (${visibles.length})`}</button>
+          <button className="btn sec" disabled={!visibles.length} onClick={marcarVisibles}>{visibles.length && visiblesMarcadas === visibles.length ? "Desmarcar estos" : `Marcar ${vista === "todo" && !q.trim() ? "todo" : "estos"} (${visibles.length})`}</button>
           <button className="btn sec" disabled={!marcadas.length} onClick={() => setSel(new Set())}>Quitar todo</button>
           <button className="btn sec" disabled={!marcadas.length} onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir</button>
           <button className="btn" disabled={!marcadas.length || armando} onClick={bajarPdf}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : `Descargar PDF${marcadas.length ? ` (${marcadas.length})` : ""}`}</button>
         </div>
       </div>
-      {error && <p role="alert" className="sub no-imprimir" style={{ color: "#b00c4a", margin: "0 0 12px" }}>{error}</p>}
+      {error && <p role="alert" className="sub no-imprimir" style={{ color: "var(--senal-txt)", margin: "0 0 12px" }}>{error}</p>}
       {marcadas.length > 0 && <p className="etq-resumen no-imprimir" aria-live="polite"><b>{marcadas.length} etiquetas</b> · {resumen} · {hojas === 1 ? "1 hoja" : `${hojas} hojas`}</p>}
       <div className="etq-capa">
         <section className="tarjeta no-imprimir etq-lista">
+          <Parecido q={q} hay={parecido} />
           {grupos.length === 0 && <p className="sub" style={{ padding: 16 }}>No hay nada con «{q}».</p>}
           {grupos.map((g) => (
             <div key={g.c} className="etq-grupo">

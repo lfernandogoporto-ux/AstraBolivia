@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
 import type { Movimiento } from "@/lib/tipos";
-import { bs, fechaCorta, hoyISO, plural } from "@/lib/util";
+import { bs, fechaCorta, hoyISO, plural, diaDe } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
 import { Vacio } from "./ui";
 import { pdfReporte } from "@/lib/pdf";
@@ -26,7 +26,7 @@ export function Reporte() {
       const codigo = m.activo ? api.activo.get(m.activo)?.producto : m.stock_id ? api.stockPorId.get(m.stock_id)?.producto : undefined;
       return codigo ? api.producto.get(codigo) : undefined;
     };
-    const movs = api.movimientos.filter((m) => { const d = m.creado_en.slice(0, 10); return d >= desde && d <= hasta; });
+    const movs = api.movimientos.filter((m) => { const d = diaDe(m.creado_en); return d >= desde && d <= hasta; });
     const salen = movs.filter((m) => m.tipo === "salida" || m.tipo === "prestamo");
     const cuenta = (t: Movimiento["tipo"]) => movs.filter((m) => m.tipo === t).length;
     const consumido = movs.filter((m) => m.tipo === "salida").reduce((n, m) => { const p = prodDe(m); return n + (p ? api.costo(p) * m.cantidad : 0); }, 0);
@@ -50,9 +50,9 @@ export function Reporte() {
     for (const m of salen) { const k = m.para ?? api.persona.get(m.hizo)?.nombre ?? "—"; porQuien.set(k, (porQuien.get(k) ?? 0) + m.cantidad); }
     const quienes = [...porQuien.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
-    const compras = api.compras.filter((c) => { const d = c.creado_en.slice(0, 10); return d >= desde && d <= hasta; });
+    const compras = api.compras.filter((c) => { const d = diaDe(c.creado_en); return d >= desde && d <= hasta; });
     const gastado = compras.reduce((n, c) => n + c.total, 0);
-    const atrasos = api.prestamos.filter((p) => p.vuelve_el >= desde && p.vuelve_el <= hasta && ((p.devuelto_en && p.devuelto_en.slice(0, 10) > p.vuelve_el) || (!p.devuelto_en && p.vuelve_el < api.hoy))).length;
+    const atrasos = api.prestamos.filter((p) => p.vuelve_el >= desde && p.vuelve_el <= hasta && ((p.devuelto_en && diaDe(p.devuelto_en) > p.vuelve_el) || (!p.devuelto_en && p.vuelve_el < api.hoy))).length;
     const cursos = api.reservas.filter((x) => x.fecha >= desde && x.fecha <= hasta && x.estado !== "cancelada");
     return { movs, salen, cuenta, consumido, bajas, perdido, areas, top, quienes, compras, gastado, atrasos, cursos, prodDe };
   }, [api, desde, hasta]);
@@ -104,7 +104,7 @@ export function Reporte() {
           <button className="btn" onClick={bajarPdf} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : "Descargar PDF"}</button>
         </div>
       </div>
-      {error && <p role="alert" className="sub no-imprimir" style={{ color: "#b00c4a", margin: "0 0 12px" }}>{error}</p>}
+      {error && <p role="alert" className="sub no-imprimir" style={{ color: "var(--senal-txt)", margin: "0 0 12px" }}>{error}</p>}
 
       <header className="rep-cab">
         <div><h2>Reporte de {nombreMes}</h2><p className="sub">ASTRA Bolivia · inventario · hecho el {fechaCorta(hoyISO())}</p></div>

@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Andes, Estrellas, Trayectoria } from "@/components/landing/Cielo";
+import { Andes, Trayectoria } from "@/components/landing/Cielo";
 import { Contador } from "@/components/landing/Contador";
 import { HoraBase } from "@/components/landing/HoraBase";
 import { Parche } from "@/components/landing/Parche";
 import { PlanoInteractivo } from "@/components/landing/PlanoInteractivo";
+import { Astronauta, Nave } from "@/components/landing/Tripulantes";
+import { FondoEspacio } from "@/components/app/FondoEspacio";
+import inventario from "../../public/portada/inventario.webp";
+import reservas from "../../public/portada/reservas.webp";
+import cuarto from "../../public/portada/cuarto.webp";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -38,16 +43,17 @@ function Orbita({ frente = false }: { frente?: boolean }) {
 }
 
 const ROLES = [
-  { id: "admin", nombre: "Admin", lema: "Control de misión", txt: "Invita por correo, reparte los roles y es quien ve los precios.", color: "#da291c", icono: "estrella" },
-  { id: "directivo", nombre: "Directivo", lema: "Mando", txt: "Ve todo el inventario y autoriza lo que sale de la base.", color: "#f4e400", icono: "brujula" },
-  { id: "staff", nombre: "Staff", lema: "Cuida sus cuartos", txt: "Recibe lo que llega, hace el conteo y responde por su cuarto.", color: "#007a3d", icono: "caja" },
-  { id: "mentor", nombre: "Mentor", lema: "En el aula", txt: "Busca y saca material con su PIN. No ve precios.", color: "#9ec5ff", icono: "cohete" },
-  { id: "tablet", nombre: "Tablet", lema: "En la pared", txt: "Una por cuarto. PIN de 4 dígitos y se cierra sola a los 30 segundos.", color: "#d7dbe3", icono: "tablet" },
+  { id: "admin", nombre: "Admin", lema: "Control de misión", txt: "Invita a la gente, reparte los roles y pone los precios.", color: "#da291c", icono: "estrella" },
+  { id: "directivo", nombre: "Directivo", lema: "Mando", txt: "Ve todo el inventario y autoriza lo que sale de ASTRA.", color: "#f4e400", icono: "brujula" },
+  { id: "staff", nombre: "Staff", lema: "Cuida sus cuartos", txt: "Recibe lo que llega, hace el conteo y responde por sus cuartos.", color: "#007a3d", icono: "caja" },
+  { id: "mentor", nombre: "Mentor", lema: "En el aula", txt: "Busca, saca y aparta material para sus cursos. No ve precios.", color: "#9ec5ff", icono: "cohete" },
+  { id: "tablet", nombre: "Tablet", lema: "En la pared", txt: "Una por cuarto. PIN de 4 números y se cierra sola al minuto.", color: "#d7dbe3", icono: "tablet" },
 ] as const;
 
 export default function Presentacion() {
   return (
     <div className="lp">
+      <FondoEspacio fijo="oscuro" sinPlaneta />
       <div className="lp-progreso" aria-hidden="true">
         <i />
         <i />
@@ -63,6 +69,7 @@ export default function Presentacion() {
         </Link>
         <nav aria-label="Secciones">
           <a href="#como">Cómo funciona</a>
+          <a href="#dentro">Por dentro</a>
           <a href="#cuartos">Cuartos</a>
           <a href="#tripulacion">Tripulación</a>
         </nav>
@@ -74,9 +81,9 @@ export default function Presentacion() {
       <main>
         <section className="lp-hero" aria-labelledby="lp-titulo">
           <div className="lp-cielo" aria-hidden="true">
-            <Estrellas cantidad={230} />
             <Trayectoria />
-            <Andes />
+            <Nave id="nave-lejos" className="nave-lejos" />
+            <Andes id="andes-1" />
           </div>
 
           <div className="lp-hero-in">
@@ -117,8 +124,10 @@ export default function Presentacion() {
                 sizes="(max-width: 900px) 60vw, 440px"
               />
               <Orbita frente />
+              <Astronauta id="astro-1" className="astro-hero" />
             </div>
           </div>
+          <Astronauta id="astro-2" className="astro-lejos" />
 
           <div className="lp-hud" aria-label="Datos de la base">
             <span className="cifras">17°23′ S 66°09′ O</span>
@@ -131,30 +140,30 @@ export default function Presentacion() {
 
         <section className="lp-tele" aria-labelledby="lp-tele-t">
           <div className="lp-tele-in">
-            <h2 id="lp-tele-t">Lectura de la base</h2>
+            <h2 id="lp-tele-t">La base en números</h2>
             <dl>
               <div>
-                <dt>ambientes en el Sheet de hoy</dt>
+                <dt>cuartos en el plano, para verlos en 3D</dt>
                 <dd>
-                  <Contador valor={10} />
+                  <Contador valor={11} />
                 </dd>
               </div>
               <div>
-                <dt>ramas de ASTRA, de Academy a GEN</dt>
+                <dt>áreas de ASTRA, de Academy al Observatorio</dt>
                 <dd>
                   <Contador valor={6} />
                 </dd>
               </div>
               <div>
-                <dt>personas que van a usarlo</dt>
+                <dt>roles, y cada quien ve lo suyo</dt>
                 <dd>
-                  <Contador valor={19} />
+                  <Contador valor={5} />
                 </dd>
               </div>
               <div>
-                <dt>pestañas del Sheet que pasan a ser una sola pantalla</dt>
+                <dt>solo buscador para encontrar todo</dt>
                 <dd>
-                  <Contador valor={27} />
+                  <Contador valor={1} />
                 </dd>
               </div>
             </dl>
@@ -165,8 +174,8 @@ export default function Presentacion() {
           <div className="lp-cab">
             <h2 id="lp-como-t">Cuatro maniobras. Nada más.</h2>
             <p>
-              Lo que antes era buscar en pestañas y preguntar por WhatsApp, ahora es una cuenta regresiva corta, desde la
-              tablet del cuarto o desde tu celular.
+              Lo que antes era buscar en una planilla y preguntar por WhatsApp, ahora es una cuenta regresiva corta, desde
+              la tablet del cuarto o desde tu celular.
             </p>
           </div>
 
@@ -178,34 +187,28 @@ export default function Presentacion() {
 
             <li className="lp-paso lp-revela">
               <span className="lp-t cifras">T-3</span>
-              <h3>Busca desde una letra</h3>
-              <p>Escribes una «j» y ya salen jeringas, jumpers y el juego de llaves Allen, con su foto y su cuarto.</p>
+              <h3>Búscalo como te salga</h3>
+              <p>Si lo escribes mal, igual lo encuentra. «Tijeraz» te lleva a las tijeras y «desarmador» al destornillador.</p>
               <div className="lp-pantalla v-busca" aria-hidden="true">
                 <div className="v-campo">
                   <svg viewBox="0 0 20 20" width="14" height="14">
                     <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" />
                     <path d="M13 13 L17.5 17.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                   </svg>
-                  j<i className="v-cursor" />
+                  tijeraz<i className="v-cursor" />
                 </div>
                 <ul>
                   <li>
                     <span>
-                      <b>J</b>eringas de 10 ml
+                      <b>Tijera</b> grande
                     </span>
-                    <em>Q</em>
+                    <em>8</em>
                   </li>
                   <li>
                     <span>
-                      <b>J</b>umpers macho-hembra
+                      <b>Tijera</b> pequeña
                     </span>
-                    <em>M</em>
-                  </li>
-                  <li>
-                    <span>
-                      <b>J</b>uego de llaves Allen
-                    </span>
-                    <em>C</em>
+                    <em>12</em>
                   </li>
                 </ul>
               </div>
@@ -214,30 +217,17 @@ export default function Presentacion() {
             <li className="lp-paso lp-revela">
               <span className="lp-t cifras">T-2</span>
               <h3>Ubícalo en el plano</h3>
-              <p>Cada cosa tiene un código de lugar. Lo abres y el cuarto se enciende en la planta del edificio.</p>
-              <div className="lp-pantalla v-plano" aria-hidden="true">
-                <svg viewBox="0 0 160 100">
-                  <g className="v-plano-cuartos">
-                    <rect x="6" y="8" width="40" height="22" />
-                    <rect x="6" y="30" width="40" height="30" />
-                    <rect x="6" y="60" width="62" height="32" />
-                    <rect x="48" y="8" width="34" height="46" />
-                    <rect x="84" y="8" width="32" height="30" />
-                    <rect x="84" y="38" width="32" height="54" />
-                    <rect x="118" y="8" width="36" height="84" />
-                  </g>
-                  <rect className="v-plano-on" x="6" y="8" width="40" height="22" />
-                  <circle className="v-ping" cx="26" cy="19" r="5" />
-                  <circle cx="26" cy="19" r="2.4" fill="#eaf2ff" />
-                </svg>
-                <span className="v-chip cifras">DNA-101</span>
+              <p>Cada cosa tiene su lugar. Lo tocas y ves el cuarto en 3D, con su estante y su nivel.</p>
+              <div className="lp-pantalla v-cuarto" aria-hidden="true">
+                <Image src={cuarto} alt="" sizes="(max-width: 600px) 92vw, 300px" placeholder="blur" />
+                <span className="v-chip cifras">D-R1 · nivel 3</span>
               </div>
             </li>
 
             <li className="lp-paso lp-revela">
               <span className="lp-t cifras">T-1</span>
               <h3>Sácalo con tu PIN</h3>
-              <p>En la tablet del cuarto pones tus 4 dígitos. Queda anotado quién lo lleva y cuándo vuelve.</p>
+              <p>En la tablet del cuarto pones tus 4 números. Queda anotado quién lo lleva y cuándo vuelve.</p>
               <div className="lp-pantalla v-pin" aria-hidden="true">
                 <p className="v-quien">
                   <b>Diego Rojas</b>
@@ -256,7 +246,7 @@ export default function Presentacion() {
             <li className="lp-paso lp-revela">
               <span className="lp-t cifras">T-0</span>
               <h3>Devuélvelo y se avisa</h3>
-              <p>Cuando vuelve, el stock se corrige solo y el Staff de ese cuarto recibe el aviso.</p>
+              <p>Cuando vuelve, la cantidad se corrige sola. Y si algo se atrasa o se acaba, te avisa la campana.</p>
               <div className="lp-pantalla v-aviso" aria-hidden="true">
                 <div className="v-toast v-toast-atras">Volvió la pistola de silicona</div>
                 <div className="v-toast">
@@ -266,8 +256,8 @@ export default function Presentacion() {
                     </svg>
                   </span>
                   <span>
-                    <b>Volvió el taladro</b>
-                    Diego lo dejó en Carpintería. Avisamos al Staff de la C.
+                    <b>Volvió el multímetro</b>
+                    Diego lo dejó en el Maker Space.
                   </span>
                 </div>
               </div>
@@ -276,12 +266,33 @@ export default function Presentacion() {
           </div>
         </section>
 
+        <section className="lp-dentro" id="dentro" aria-labelledby="lp-dentro-t">
+          <div className="lp-cab">
+            <h2 id="lp-dentro-t">Así se ve por dentro.</h2>
+            <p>Como una tienda: cada cosa con su foto, cuánto queda y dónde está. Igual de fácil en la compu y en el celular.</p>
+          </div>
+          <div className="lp-equipos">
+            <figure className="lp-compu">
+              <Image src={inventario} alt="Pantalla del inventario en la compu, con tarjetas de cada material" sizes="(max-width: 900px) 92vw, 860px" placeholder="blur" />
+            </figure>
+            <figure className="lp-cel">
+              <Image src={reservas} alt="Pantalla de reservas para cursos en el celular" sizes="(max-width: 900px) 40vw, 260px" placeholder="blur" />
+            </figure>
+            <Astronauta id="astro-3" className="astro-dentro" />
+          </div>
+          <ul className="lp-extras">
+            <li><b>Etiquetas QR</b>Escaneas una caja y ves qué tiene adentro.</li>
+            <li><b>Reservas</b>Apartas el material de tu curso para que no falte.</li>
+            <li><b>Kits</b>Todo lo de un taller sale de un solo toque.</li>
+            <li><b>Actas y reportes</b>En PDF, listos para firmar o mandar.</li>
+          </ul>
+        </section>
+
         <section className="lp-cuartos" id="cuartos" aria-labelledby="lp-cuartos-t">
           <div className="lp-cab">
             <h2 id="lp-cuartos-t">El edificio, cuarto por cuarto.</h2>
             <p>
-              Cada cuarto tiene su letra, su responsable y sus códigos de lugar. Hasta las mesas y las sillas de la
-              oficina del director quedan contadas. Toca uno.
+              Es la maqueta de verdad: gírala con el dedo o el mouse, acércala y toca un cuarto para verlo por dentro.
             </p>
           </div>
           <PlanoInteractivo />
@@ -308,9 +319,11 @@ export default function Presentacion() {
         </section>
 
         <section className="lp-final" aria-labelledby="lp-final-t">
-          <Estrellas cantidad={110} semilla={3} />
-          <div className="lp-luna" aria-hidden="true" />
-          <Andes />
+          <Nave id="nave-final" className="nave-final" />
+          <div className="lp-luna" aria-hidden="true">
+            <Astronauta id="astro-luna" className="astro-luna" bandera />
+          </div>
+          <Andes id="andes-2" />
           <div className="lp-final-in">
             <h2 id="lp-final-t">Listos para el despegue.</h2>
             <p>Entra con la cuenta a la que te invitó ASTRA. Si todavía no tienes una, pídesela al administrador.</p>

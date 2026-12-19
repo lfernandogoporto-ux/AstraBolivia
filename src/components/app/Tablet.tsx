@@ -5,10 +5,12 @@ import Image from "next/image";
 import { useDatos } from "@/lib/datos";
 import { llamar, salir } from "@/lib/acciones";
 import type { Persona, Producto } from "@/lib/tipos";
-import { diasEntre, fechaCorta, hoyISO, plano, sumarDias } from "@/lib/util";
+import { diasEntre, fechaCorta, hoyISO, sumarDias, unidades } from "@/lib/util";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
 import { AtajosFecha, Avatar, Cantidad, Insignia, Segmentado } from "./ui";
+import { buscar, camposProducto } from "@/lib/buscar";
+import { Parecido } from "./Elegir";
 
 interface Sesion { persona: Persona; pin: string }
 const INACTIVO_MS = 60_000;
@@ -90,14 +92,14 @@ function Trabajo({ ses, amb, msg, onSalir }: { ses: Sesion; amb: string; msg: (t
   useEffect(() => { reiniciar(); const ev = ["pointerdown", "keydown"] as const; ev.forEach((e) => window.addEventListener(e, reiniciar)); return () => { clearTimeout(reloj.current); ev.forEach((e) => window.removeEventListener(e, reiniciar)); }; }, [reiniciar]);
 
   // La tablet no puede leer los préstamos de nadie: se los pide a la base con el PIN de quien está aquí.
-  const [filas, setFilas] = useState<{ id: number; vuelve_el: string; cantidad: number; activo: string | null; producto: string | null }[]>([]);
+  const [filas, setFilas] = useState<{ id: number; vuelve_el: string; cantidad: number; activo: string | null; producto: string | null }[] | null>(null);
   const traer = useCallback(async () => {
-    const r = await llamar<typeof filas>("tablet_prestamos", { p_persona: ses.persona.id, p_pin: ses.pin });
+    const r = await llamar<NonNullable<typeof filas>>("tablet_prestamos", { p_persona: ses.persona.id, p_pin: ses.pin });
     if (r.ok && Array.isArray(r.datos)) setFilas(r.datos);
   }, [ses.persona.id, ses.pin]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial desde la base
   useEffect(() => { void traer(); }, [traer]);
-  const mios = useMemo(() => filas.map((f) => {
+  const mios = useMemo(() => (filas ?? []).map((f) => {
     const dias = diasEntre(f.vuelve_el, hoyISO());
     return { prestamo: { id: f.id, vuelve_el: f.vuelve_el }, producto: f.producto ? api.producto.get(f.producto) : undefined, cantidad: f.cantidad, activo: f.activo ? { codigo: f.activo } : null, atrasado: dias > 0, diasAtraso: Math.max(0, dias) };
   }), [filas, api.producto]);
@@ -106,11 +108,8 @@ function Trabajo({ ses, amb, msg, onSalir }: { ses: Sesion; amb: string; msg: (t
     for (const a of api.activos) if (a.mueble_id && api.mueble.get(a.mueble_id)?.ambiente === amb) enCuarto.add(a.producto);
     return api.productos.filter((p) => p.activo && enCuarto.has(p.codigo));
   }, [api, amb]);
-  const lista = useMemo(() => {
-    const t = plano(q.trim());
-    if (!t) return aqui;
-    return api.productos.filter((p) => p.activo && plano(`${p.nombre} ${p.codigo} ${p.especificacion ?? ""}`).includes(t));
-  }, [api.productos, aqui, q]);
+  // sin escribir nada: lo de este cuarto; al buscar: todo ASTRA
+  const { lista, parecido } = useMemo(() => buscar(q.trim() ? api.productos.filter((p) => p.activo) : aqui, q, (p) => camposProducto(api, p)), [api, aqui, q]);
 
   const devolver = async (id: number) => {
     const r = await llamar("tablet_mov_devolver", { p_hizo: ses.persona.id, p_pin: ses.pin, p_prestamo: id, p_estado: "bueno", p_nota: null });
@@ -120,14 +119,15 @@ function Trabajo({ ses, amb, msg, onSalir }: { ses: Sesion; amb: string; msg: (t
 
   return (
     <main className="kiosco-cuerpo kiosco-trabajo">
-      <div className="kiosco-saludo"><Avatar nombre={ses.persona.nombre} tam={48} /><div><b>{ses.persona.nombre}</b><span>{mios.length ? `Tienes ${mios.length} cosa${mios.length > 1 ? "s" : ""} prestada${mios.length > 1 ? "s" : ""}` : "No debes nada"}</span></div></div>
+      <div className="kiosco-saludo"><Avatar nombre={ses.persona.nombre} tam={48} /><div><b>{ses.persona.nombre}</b><span>{mios.length ? `Tienes ${mios.length} cosa${mios.length > 1 ? "s" : ""} prestada${mios.length > 1 ? "s" : ""}` : filas ? "No debes nada" : "Buscando lo que tienes…"}</span></div></div>
       <Segmentado etiqueta="Qué haces" valor={vista} onCambio={setVista} opciones={[{ v: "sacar", l: "Sacar o prestar" }, { v: "devolver", l: "Devolver", n: mios.filter((m) => m.atrasado).length }]} />
       {vista === "sacar" ? (
         <>
-          <div className="kiosco-buscar"><Icono n="buscar" s={24} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="¿Qué necesitas?" aria-label="Buscar material" /></div>
+          <div className="kiosco-buscar"><Icono n="buscar" s={24} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="¿Qué necesitas?" aria-label="Buscar material" autoComplete="off" /></div>
+          <Parecido q={q} hay={parecido} />
           <div className="kiosco-rejilla">{lista.slice(0, 60).map((p) => { const n = api.enCasa(p), est = api.estado(p); return (
             <button key={p.codigo} disabled={n === 0} onClick={() => setProd(p)} className={n === 0 ? "agotado" : ""}>
-              <IconoProducto p={p} tam={72} /><b>{p.nombre}</b><small>{n === 0 ? "Agotado" : `${n} ${p.unidad}`}</small>{est === "bajo" && <Insignia tono="aviso">Poco</Insignia>}
+              <IconoProducto p={p} tam={72} /><b>{p.nombre}</b><small>{n === 0 ? "Agotado" : `${n} ${unidades(n, p.unidad)}`}</small>{est === "bajo" && <Insignia tono="aviso">Poco</Insignia>}
             </button>); })}{lista.length === 0 && <p className="sub">No encontré nada con eso.</p>}</div>
         </>
       ) : mios.length === 0 ? <p className="kiosco-vacio"><Icono n="check" s={40} />No tienes nada para devolver.</p> : (
