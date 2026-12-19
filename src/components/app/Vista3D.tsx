@@ -13,7 +13,7 @@ export function Vista3D({ letra, selId, diseno, onCuarto, onMueble, onMover, res
   const cb = useRef({ onCuarto, onMueble, onMover });
   useEffect(() => { cb.current = { onCuarto, onMueble, onMover }; });
   const [estado, setEstado] = useState<"cargando" | "listo" | "falla">("cargando");
-  const [girando, setGirando] = useState(true);
+  const [girando, setGirando] = useState(() => typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const datos = useMemo<Datos3D>(() => {
     const muebles: MuebleDatos[] = api.muebles.filter((m) => !letra || m.ambiente === letra).map((m) => {
