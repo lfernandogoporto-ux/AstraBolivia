@@ -67,14 +67,14 @@ export function Reservas() {
         ? <section className="tarjeta"><Vacio icono="calendario" titulo={vista === "proximas" ? "No hay cursos con material apartado" : "Todavía no hay reservas pasadas"} texto={vista === "proximas" ? "Crea una reserva para apartar lo que necesita un curso o taller." : undefined}>
           {puedeCrear && vista === "proximas" && <button className="btn" onClick={() => setEditar("nueva")}><Icono n="mas" s={18} />Nueva reserva</button>}
         </Vacio></section>
-        : dias.map(([fecha, rs]) => (
+        : <div className="res-dias">{dias.map(([fecha, rs]) => (
           <section key={fecha} className="res-dia" aria-label={cuando(fecha, api.hoy)}>
             <h3 className={`res-dia-t${fecha === api.hoy ? " hoy" : ""}`}><Icono n="calendario" s={18} />{cuando(fecha, api.hoy)}{fecha === api.hoy || fecha === sumarDias(api.hoy, 1) ? <small>{fechaLarga(fecha)}</small> : null}</h3>
             <div className="res-rejilla">
               {rs.map((r) => <TarjetaReserva key={r.id} r={r} onEditar={() => setEditar(r)} onEntregar={() => setEntregar(r)} />)}
             </div>
           </section>
-        ))}
+        ))}</div>}
 
       {editar && <FormReserva reserva={editar === "nueva" ? undefined : editar} onCerrar={() => setEditar(null)} />}
       {entregar && <EntregarReserva r={entregar} onCerrar={() => setEntregar(null)} />}
