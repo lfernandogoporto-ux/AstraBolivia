@@ -1,11 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, supabaseListo } from "@/lib/supabase/client";
 
 // Por ahora se entra solo con correo y contraseña. Google se puede sumar después sin tocar la base.
 type Modo = "correo" | "olvide" | "enviado";
+
+const nada = () => () => {};
+
+/** Qué decir cuando no se pudo entrar: no es lo mismo la clave mala que quedarse sin internet. */
+export function porQueNoEntra(e: { status?: number; message: string }) {
+  if (e.status === 0 || /fetch|network/i.test(e.message)) return "No hay conexión con el inventario. Revisa tu internet y prueba de nuevo.";
+  if (e.status === 429) return "Probaste muchas veces seguidas. Espera un minuto y vuelve a intentar.";
+  if ((e.status ?? 0) >= 500) return "El inventario no responde ahora mismo. Prueba en un momento.";
+  return "El correo o la contraseña no coinciden.";
+}
+
+/** Le avisa al cohete de la escena: prende motores, se apaga o despega (entrar.css). */
+const cohete = (estado?: "enciende" | "despega") => {
+  const e = document.querySelector<HTMLElement>(".entrar");
+  if (!e) return false;
+  if (estado) e.dataset.estado = estado; else delete e.dataset.estado;
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+};
 
 export function FormEntrar() {
   const errorLink = useSearchParams().get("error") === "link";
@@ -17,16 +35,20 @@ export function FormEntrar() {
 
   const router = useRouter();
   const sinConexion = !supabaseListo;
+  // El botón espera a que la página termine de cargar: antes de eso, tocarlo solo la recargaba.
+  const lista = useSyncExternalStore(nada, () => true, () => false);
 
   async function conCorreo(e: React.FormEvent) {
     e.preventDefault();
     if (sinConexion) return;
     setCargando(true);
     setError("");
+    cohete("enciende");
     const { error } = await createClient().auth.signInWithPassword({ email: correo.trim().toLowerCase(), password: clave });
-    setCargando(false);
-    if (error) setError("El correo o la contraseña no coinciden.");
+    if (error) { setCargando(false); cohete(); setError(porQueNoEntra(error)); }
     else {
+      // el botón queda ocupado y el cohete despega mientras se abre el inventario
+      if (cohete("despega")) await new Promise((r) => setTimeout(r, 750));
       router.replace("/inicio");
       router.refresh();
     }
@@ -41,7 +63,7 @@ export function FormEntrar() {
       redirectTo: `${location.origin}/auth/callback?siguiente=/cuenta/clave`,
     });
     setCargando(false);
-    if (error) setError("No se pudo mandar el link. Revisa el correo.");
+    if (error) setError(error.status === 429 ? "Ya te mandamos un link hace poco. Espera un minuto y revisa tu correo." : error.status === 0 ? porQueNoEntra(error) : "No se pudo mandar el link. Revisa el correo.");
     else setModo("enviado");
   }
 
@@ -66,9 +88,9 @@ export function FormEntrar() {
             <span>Contraseña</span>
             <input type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} />
           </label>
-          <button type="submit" className="btn principal" disabled={cargando || sinConexion}>{cargando ? "Entrando…" : "Entrar"}</button>
+          <button type="submit" className="btn principal" disabled={!lista || cargando || sinConexion}>{cargando ? "Entrando…" : "Entrar"}</button>
           <div className="enlaces">
-            <button type="button" className="enlace" onClick={() => setModo("olvide")}>Olvidé mi contraseña</button>
+            <button type="button" className="enlace" onClick={() => { setError(""); setModo("olvide"); }}>Olvidé mi contraseña</button>
           </div>
         </form>
       )}
@@ -80,8 +102,8 @@ export function FormEntrar() {
             <span>Correo</span>
             <input type="email" autoComplete="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} />
           </label>
-          <button type="submit" className="btn principal" disabled={cargando || sinConexion}>{cargando ? "Mandando…" : "Mandar link"}</button>
-          <div className="enlaces"><button type="button" className="enlace" onClick={() => setModo("correo")}>Volver</button></div>
+          <button type="submit" className="btn principal" disabled={!lista || cargando || sinConexion}>{cargando ? "Mandando…" : "Mandar link"}</button>
+          <div className="enlaces"><button type="button" className="enlace" onClick={() => { setError(""); setModo("correo"); }}>Volver</button></div>
         </form>
       )}
 

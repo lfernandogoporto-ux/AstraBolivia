@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useDatos } from "@/lib/datos";
-import { bs, diasEntre, fechaLarga, hace, hoyISO, plural, sumarDias } from "@/lib/util";
+import { bs, diasEntre, fechaLarga, hace, hoyISO, plural, sumarDias, diaDe, unidades, fechaCorta } from "@/lib/util";
 import { Icono, type NombreIcono } from "./iconos";
 import { Avatar, Insignia, Vacio } from "./ui";
 import { Barras, Chispa, Dona } from "./Graficos";
 import { useOperar } from "./Operar";
 
 const VERBO: Record<string, string> = { entrada: "Entró", salida: "Salió", prestamo: "Prestó", devolucion: "Devolvió", ajuste: "Ajustó", baja: "Dio de baja", traslado: "Movió" };
+const VERBOS: Record<string, string> = { ...VERBO, entrada: "Entraron", salida: "Salieron" };
 const ICONO: Record<string, NombreIcono> = { entrada: "mas", salida: "menos", prestamo: "prestamos", devolucion: "check", ajuste: "editar", baja: "basura", traslado: "mover" };
 
 export function Panel() {
@@ -23,15 +24,15 @@ export function Panel() {
     const activos = api.productos.filter((p) => p.activo);
     const bajos = activos.filter((p) => api.estado(p) === "bajo"), agotados = activos.filter((p) => api.estado(p) === "agotado");
     const dias = Array.from({ length: 14 }, (_, i) => sumarDias(hoy, i - 13));
-    const porDia = (f: (t: string) => boolean) => dias.map((dia) => api.movimientos.filter((m) => f(m.tipo) && m.creado_en.slice(0, 10) === dia).length);
+    const porDia = (f: (t: string) => boolean) => dias.map((dia) => api.movimientos.filter((m) => f(m.tipo) && diaDe(m.creado_en) === dia).length);
     const salidas = porDia((t) => t === "salida" || t === "prestamo"), entradas = porDia((t) => t === "entrada" || t === "devolucion");
-    const prestados = dias.map((dia) => api.prestamos.filter((p) => p.devuelto_en == null ? true : p.devuelto_en.slice(0, 10) > dia).length);
+    const prestados = dias.map((dia) => api.prestamos.filter((p) => p.devuelto_en == null ? true : diaDe(p.devuelto_en) > dia).length);
     const semana = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i - 6));
-    const porSemana = semana.map((dia) => api.movimientos.filter((m) => (m.tipo === "salida" || m.tipo === "prestamo") && m.creado_en.slice(0, 10) === dia).length);
+    const porSemana = semana.map((dia) => api.movimientos.filter((m) => (m.tipo === "salida" || m.tipo === "prestamo") && diaDe(m.creado_en) === dia).length);
     const etiquetas = semana.map((dia) => new Intl.DateTimeFormat("es-BO", { weekday: "narrow" }).format(new Date(dia + "T12:00:00")));
     const unidades = activos.reduce((n, p) => n + api.total(p), 0);
     const venceCaja = api.cajasAfuera.filter((c) => c.fuera_vuelve_el && c.fuera_vuelve_el < hoy);
-    const sinVerificar = api.stock.filter((s) => !s.verificado_en || diasEntre(s.verificado_en.slice(0, 10), hoy) > 90).length;
+    const sinVerificar = api.stock.filter((s) => !s.verificado_en || diasEntre(diaDe(s.verificado_en), hoy) > 90).length;
     return { activos, bajos, agotados, salidas, entradas, prestados, porSemana, etiquetas, unidades, venceCaja, sinVerificar };
   }, [api, hoy]);
 
@@ -39,16 +40,16 @@ export function Panel() {
   for (const v of api.atrasados.slice(0, 4)) {
     atender.push({
       clave: "a" + v.prestamo.id, urgente: true, icono: "reloj", titulo: `${v.producto?.nombre ?? "Material"}${v.activo ? ` · ${v.activo.codigo}` : ""} sigue afuera`,
-      sub: `${v.prestamo.quien}${v.institucion ? ` (${v.institucion})` : ""} · ${plural(v.diasAtraso, "día", "días")} de atraso`,
+      sub: `${v.prestamo.quien}${v.institucion && v.institucion !== v.prestamo.quien ? ` (${v.institucion})` : ""} · ${plural(v.diasAtraso, "día", "días")} de atraso`,
       boton: puedeOperar && <button className="btn chico" onClick={() => operar({ tipo: "devolver", prestamo: v.prestamo.id })}>Devolver</button>,
     });
   }
   for (const c of d.venceCaja) atender.push({ clave: "c" + c.id, urgente: true, icono: "caja", titulo: `${c.nombre} debía volver`, sub: `La tiene ${c.fuera_con} desde ${hace(c.fuera_desde!)}`, boton: puedeOperar && <button className="btn chico" onClick={() => operar({ tipo: "caja-volver", cajaId: c.id })}>Ya volvió</button> });
-  for (const p of d.agotados.slice(0, 4)) atender.push({ clave: "g" + p.codigo, urgente: true, icono: "alerta", titulo: `${p.nombre} se agotó`, sub: `Mínimo ${p.stock_minimo} ${p.unidad}`, boton: esStaff && <button className="btn chico" onClick={() => operar({ tipo: "reponer", producto: p.codigo })}>Reponer</button> });
-  for (const p of d.bajos.slice(0, 4)) atender.push({ clave: "b" + p.codigo, urgente: false, icono: "reponer", titulo: `${p.nombre} está bajo`, sub: `Quedan ${api.enCasa(p)} de ${p.stock_minimo} ${p.unidad}`, boton: esStaff && <button className="btn chico sec" onClick={() => operar({ tipo: "reponer", producto: p.codigo })}>Reponer</button> });
+  for (const p of d.agotados.slice(0, 4)) atender.push({ clave: "g" + p.codigo, urgente: true, icono: "alerta", titulo: `${p.nombre} se agotó`, sub: `Mínimo ${p.stock_minimo} ${unidades(p.stock_minimo, p.unidad)}`, boton: esStaff && <button className="btn chico" onClick={() => operar({ tipo: "reponer", producto: p.codigo })}>Reponer</button> });
+  for (const p of d.bajos.slice(0, 4)) atender.push({ clave: "b" + p.codigo, urgente: false, icono: "reponer", titulo: `${p.nombre} está bajo`, sub: `${api.enCasa(p) === 1 ? "Queda" : "Quedan"} ${api.enCasa(p)}, el mínimo es ${p.stock_minimo} ${unidades(p.stock_minimo, p.unidad)}`, boton: esStaff && <button className="btn chico sec" onClick={() => operar({ tipo: "reponer", producto: p.codigo })}>Reponer</button> });
   for (const a of api.mantenimientoVencido.slice(0, 3)) {
     const p = api.producto.get(a.producto);
-    atender.push({ clave: "m" + a.codigo, urgente: false, icono: "llave", titulo: `Mantenimiento de ${p?.nombre ?? a.codigo}`, sub: `${a.codigo} · cada ${a.mantenimiento_cada_dias} días · último ${a.ultimo_mantenimiento}` });
+    atender.push({ clave: "m" + a.codigo, urgente: false, icono: "llave", titulo: `Mantenimiento de ${p?.nombre ?? a.codigo}`, sub: `${a.codigo} · cada ${a.mantenimiento_cada_dias} días · último ${fechaCorta(a.ultimo_mantenimiento)}` });
   }
 
   const sano = d.activos.length - d.bajos.length - d.agotados.length;
@@ -70,9 +71,9 @@ export function Panel() {
 
       <div className="kpis">
         <Link href="/inventario" className="kpi"><small>Cosas en ASTRA</small><span className="cifra">{d.unidades.toLocaleString("es-BO")}</span><Chispa datos={d.entradas} /></Link>
-        <Link href="/prestamos" className="kpi"><small>Prestadas ahora</small><span className="cifra">{api.abiertos.length}</span><Chispa datos={d.prestados} color="#7a4fe0" /></Link>
-        <Link href="/prestamos" className={`kpi${api.atrasados.length ? " alerta" : ""}`}><small>Atrasadas</small><span className="cifra">{api.atrasados.length}</span><Chispa datos={d.salidas} color={api.atrasados.length ? "var(--senal)" : "var(--ok)"} /></Link>
-        <Link href="/reponer" className={`kpi${d.agotados.length ? " alerta" : ""}`}><small>Por reponer</small><span className="cifra">{d.bajos.length + d.agotados.length}</span><Chispa datos={d.salidas} color="#d19012" /></Link>
+        {puedeOperar && <Link href="/prestamos" className="kpi"><small>{esStaff ? "Prestadas ahora" : "Tienes prestadas"}</small><span className="cifra">{api.abiertos.length}</span><Chispa datos={d.prestados} color="#7a4fe0" /></Link>}
+        {puedeOperar && <Link href="/prestamos" className={`kpi${api.atrasados.length ? " alerta" : ""}`}><small>{esStaff ? "Atrasadas" : "Se te pasó la fecha"}</small><span className="cifra">{api.atrasados.length}</span><Chispa datos={d.salidas} color={api.atrasados.length ? "var(--senal)" : "var(--ok)"} /></Link>}
+        <Link href={esStaff ? "/reponer" : "/inventario"} className={`kpi${d.agotados.length ? " alerta" : ""}`}><small>Por reponer</small><span className="cifra">{d.bajos.length + d.agotados.length}</span><Chispa datos={d.salidas} color="#d19012" /></Link>
       </div>
 
       {esStaff && api.valorInventario > 0 && (
@@ -104,16 +105,16 @@ export function Panel() {
             <header><h2 id="h-estado">Estado del material</h2></header>
             <Dona centro={d.activos.length} sub="productos" partes={[{ n: sano, color: "var(--ok)", etiqueta: "Bien" }, { n: d.bajos.length, color: "#e0a526", etiqueta: "Poco" }, { n: d.agotados.length, color: "var(--senal)", etiqueta: "Agotado" }]} />
           </section>
-          <section className="tarjeta" aria-labelledby="h-sem">
-            <header><h2 id="h-sem">Salidas esta semana</h2><small>{d.porSemana.reduce((a, b) => a + b, 0)} movimientos</small></header>
+          {puedeOperar && <section className="tarjeta" aria-labelledby="h-sem">
+            <header><h2 id="h-sem">{esStaff ? "Salidas esta semana" : "Lo que sacaste esta semana"}</h2><small>{plural(d.porSemana.reduce((a, b) => a + b, 0), "movimiento", "movimientos")}</small></header>
             <Barras datos={d.porSemana} etiquetas={d.etiquetas} />
-          </section>
+          </section>}
         </div>
       </div>
 
-      <div className="rejilla-2">
+      {puedeOperar && <div className="rejilla-2">
         <section className="tarjeta" aria-labelledby="h-act">
-          <header><h2 id="h-act">Lo último que pasó</h2></header>
+          <header><h2 id="h-act">{esStaff ? "Lo último que pasó" : "Lo último que hiciste"}</h2></header>
           <ul className="actividad" style={{ margin: 0, padding: 0 }}>
             {reciente.map((m) => {
               const st = m.stock_id ? api.stockPorId.get(m.stock_id) : undefined;
@@ -124,7 +125,7 @@ export function Panel() {
                 <li key={m.id}>
                   <span className={`mov-ico ${m.tipo}`}><Icono n={ICONO[m.tipo] ?? "info"} s={17} /></span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{VERBO[m.tipo]} {m.cantidad > 1 ? `${m.cantidad} ` : ""}{p?.nombre ?? "material"}</div>
+                    <div style={{ fontWeight: 600 }}>{(m.cantidad > 1 ? VERBOS : VERBO)[m.tipo]} {m.cantidad > 1 ? `${m.cantidad} ` : ""}{p?.nombre ?? "material"}</div>
                     <div className="sub">{quien?.nombre ?? "—"}{m.para && m.para !== quien?.nombre ? ` → ${m.para}` : ""}{m.motivo ? ` · ${m.motivo}` : ""}</div>
                   </div>
                   <span className="sub" style={{ whiteSpace: "nowrap" }}>{hace(m.creado_en)}</span>
@@ -135,8 +136,8 @@ export function Panel() {
         </section>
 
         <section className="tarjeta" aria-labelledby="h-pres">
-          <header><h2 id="h-pres">Quién tiene qué</h2><Link href="/prestamos" className="btn chico fantasma">Ver todo</Link></header>
-          {api.abiertos.length === 0 ? <Vacio icono="prestamos" titulo="Nada prestado" /> : (
+          <header><h2 id="h-pres">{esStaff ? "Quién tiene qué" : "Lo que tienes prestado"}</h2><Link href="/prestamos" className="btn chico fantasma">Ver todo</Link></header>
+          {api.abiertos.length === 0 ? <Vacio icono="prestamos" titulo={esStaff ? "Nada prestado" : "No tienes nada prestado"} /> : (
             <div className="lista">
               {api.abiertos.slice(0, 6).map((v) => (
                 <div key={v.prestamo.id} className="fila-item" style={{ cursor: "default" }}>
@@ -148,9 +149,9 @@ export function Panel() {
             </div>
           )}
         </section>
-      </div>
+      </div>}
       {esStaff && d.sinVerificar > 0 && (
-        <p className="sub" style={{ textAlign: "center", margin: 0 }}>{plural(d.sinVerificar, "lugar lleva", "lugares llevan")} más de 3 meses sin contarse. Entra al plano y usa “Verificar”.</p>
+        <p className="sub" style={{ textAlign: "center", margin: 0 }}>{plural(d.sinVerificar, "lugar lleva", "lugares llevan")} más de 3 meses sin contarse. Entra al plano, abre el mueble y toca “Todo está en su lugar”.</p>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useDatos, type EstadoStock } from "@/lib/datos";
-import { bs, fechaCorta, fechaDocumento, hace, hoyISO, plano, plural } from "@/lib/util";
+import { bs, fechaCorta, fechaDocumento, hace, hoyISO, plural, unidades } from "@/lib/util";
 import { pdfInventario } from "@/lib/pdf";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { Icono } from "./iconos";
@@ -13,6 +13,8 @@ import { Chips, Hoja, Insignia, Segmentado, Vacio } from "./ui";
 import { itemsDe, ordenar, ORDEN, RejillaProductos, type Orden } from "./Vitrina";
 import { useOperar } from "./Operar";
 import { FormProducto } from "./FormProducto";
+import { buscar, camposProducto } from "@/lib/buscar";
+import { Elegir, Parecido } from "./Elegir";
 
 const TIPOS: Record<TipoBien, string> = { consumible: "Se gasta", reutilizable: "Se reutiliza", activo: "Equipo con código" };
 const AYUDA_TIPO: Record<TipoBien, string> = { consumible: "Se acaba al usarlo: pegamento, papel, tornillos", reutilizable: "Se usa y vuelve: tijeras, reglas, cables", activo: "Equipo caro con su propio código: impresoras, telescopios" };
@@ -42,23 +44,20 @@ export function Inventario() {
     return [...m.keys()].sort();
   }, [api.subcategorias]);
 
-  const lista = useMemo(() => {
-    const t = plano(q.trim()).split(/\s+/).filter(Boolean);
-    return api.productos.filter((p) => {
+  const { lista, parecido } = useMemo(() => {
+    const pasan = api.productos.filter((p) => {
       if (!p.activo) return false;
       if (cat && api.subcategorias.find((x) => x.codigo === p.subcategoria)?.categoria !== cat) return false;
       if (tipo && p.tipo_bien !== tipo) return false;
       if (rama && p.rama !== rama) return false;
-      if (estado && api.estado(p) !== estado) return false;
-      if (!t.length) return true;
-      const j = plano(`${p.nombre} ${p.codigo} ${p.especificacion ?? ""}`);
-      return t.every((x) => j.includes(x));
+      return !estado || api.estado(p) === estado;
     });
+    return buscar(pasan, q, (p) => camposProducto(api, p));
   }, [api, q, cat, tipo, rama, estado]);
 
   const activos = [estado, tipo, rama, cat].filter(Boolean).length;
   const contar = (f: (p: Producto) => boolean) => api.productos.filter((p) => p.activo && f(p)).length;
-  const tarjetas = useMemo(() => ordenar(itemsDe(api, lista), orden), [api, lista, orden]);
+  const tarjetas = useMemo(() => { const l = itemsDe(api, lista); return q.trim() && orden === "nombre" ? l : ordenar(l, orden); }, [api, lista, orden, q]);
   const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
 
   const exportar = async () => {
@@ -74,14 +73,14 @@ export function Inventario() {
         filtro: filtros.length ? `Filtrado por: ${filtros.join(", ")}` : "Todo el inventario",
         resumen: { productos: lista.length, agotados: lista.filter((p) => api.estado(p) === "agotado").length, poco: lista.filter((p) => api.estado(p) === "bajo").length,
           valor: esStaff ? bs(lista.reduce((n, p) => n + api.costo(p) * (api.enCasa(p) + api.fuera(p)), 0)) : undefined },
-        filas: orden.map((p) => ({ codigo: p.codigo, nombre: p.nombre, categoria: nombreSub(p.subcategoria), enCasa: `${api.enCasa(p)} ${p.unidad}`, afuera: api.fuera(p), minimo: p.stock_minimo, estado: api.estado(p), donde: donde(p) })),
+        filas: orden.map((p) => ({ codigo: p.codigo, nombre: p.nombre, categoria: nombreSub(p.subcategoria), enCasa: `${api.enCasa(p)} ${unidades(api.enCasa(p), p.unidad)}`, afuera: api.fuera(p), minimo: p.stock_minimo, estado: api.estado(p), donde: donde(p) })),
       }, `inventario-astra-${hoyISO()}.pdf`);
     } finally { setArmando(false); }
   };
   return (
     <div className="pagina">
       <div className="barra-filtros">
-        <div className="campo-buscar"><Icono n="buscar" s={18} /><input id="buscar-inv" type="search" placeholder="Buscar por nombre, código o descripción" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar en el inventario" /></div>
+        <div className="campo-buscar"><Icono n="buscar" s={18} /><input id="buscar-inv" type="search" placeholder="Buscar por nombre, código, categoría o cuarto" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar en el inventario" /></div>
         <div className="fila junto">
           <Segmentado etiqueta="Cómo ver" valor={vista} onCambio={setVista} opciones={[{ v: "tienda", l: <><Icono n="tienda" s={16} />Tienda</> }, { v: "lista", l: <><Icono n="lista" s={16} />Lista</> }]} />
           <button className="btn sec" onClick={() => void exportar()} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando…" : "PDF"}</button>
@@ -101,18 +100,17 @@ export function Inventario() {
         {vista === "tienda" && <div className="chips-fila"><span className="rotulo">Ordenar</span><select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar" className="filtro-cat">
           {(Object.keys(ORDEN) as Orden[]).map((k) => <option key={k} value={k}>{ORDEN[k]}</option>)}
         </select></div>}
-        <div className="chips-fila"><span className="rotulo">Categoría</span><select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoría" className="filtro-cat">
-          <option value="">Todas las categorías</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select></div>
+        <div className="chips-fila"><span className="rotulo">Categoría</span><div className="filtro-cat"><Elegir etiqueta="Categoría" vacia="Todas las categorías" flota limpiar valor={cat} onCambio={setCat} opciones={cats.map((c) => ({ v: c, l: c, s: [...new Set(api.subcategorias.filter((s) => s.categoria === c).map((s) => s.nombre))].join(", ") }))} /></div></div>
       </div>
 
+      <Parecido q={q} hay={parecido} />
       {vista === "tienda" ? (
-        lista.length === 0 ? <section className="tarjeta"><Vacio icono="buscar" titulo="No hay nada con ese filtro" texto="Quita algún filtro o cambia lo que buscas." /></section> : <>
+        lista.length === 0 ? <section className="tarjeta"><Vacio icono="buscar" titulo={q.trim() ? `No encontré «${q.trim()}»` : "No hay nada con ese filtro"} texto="Quita algún filtro o cambia lo que buscas." /></section> : <>
           <RejillaProductos items={tarjetas} onAbrir={(c) => router.push(`/inventario?p=${encodeURIComponent(c)}`)} onUbicar={(id) => { const m = api.mueble.get(id); if (m) router.push(`/plano/${m.ambiente}?m=${id}`); }} />
           <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
         </>
       ) : <section className="tarjeta sin-relleno">
-        {lista.length === 0 ? <Vacio icono="buscar" titulo="No hay nada con ese filtro" texto="Quita algún filtro o cambia lo que buscas." /> : (
+        {lista.length === 0 ? <Vacio icono="buscar" titulo={q.trim() ? `No encontré «${q.trim()}»` : "No hay nada con ese filtro"} texto="Quita algún filtro o cambia lo que buscas." /> : (
           <div className="tabla-envoltura">
             <table className="tabla tabla-inv">
               <thead><tr><th>Producto</th><th>Dónde</th><th className="num-col">Hay</th><th>Estado</th><th /></tr></thead>
@@ -224,7 +222,7 @@ function Detalle({ p, onEditar }: { p: Producto; onEditar: () => void }) {
     <>
       <div className="detalle-cab">
         <IconoProducto p={p} tam={84} />
-        <div className="detalle-num"><span className="cifra grande-n">{api.enCasa(p)}</span><small>{p.unidad} en casa{api.fuera(p) > 0 ? ` · ${api.fuera(p)} afuera` : ""}</small>
+        <div className="detalle-num"><span className="cifra grande-n">{api.enCasa(p)}</span><small>{unidades(api.enCasa(p), p.unidad)} en casa{api.fuera(p) > 0 ? ` · ${api.fuera(p)} afuera` : ""}</small>
           {p.stock_minimo > 0 && <small>Mínimo {p.stock_minimo}</small>}</div>
         <div>{est === "agotado" ? <Insignia tono="alerta" icono="alerta">Agotado</Insignia> : est === "bajo" ? <Insignia tono="aviso" icono="alerta">Poco</Insignia> : <Insignia tono="ok" icono="check">Bien</Insignia>}</div>
       </div>

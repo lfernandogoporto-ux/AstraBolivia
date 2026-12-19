@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
 import { Icono, type NombreIcono } from "./iconos";
-import { hoyISO, sumarDias, fechaLarga, inicial } from "@/lib/util";
+import { hoyISO, sumarDias, fechaLarga, inicial, unidades } from "@/lib/util";
 
 // ---------- avisos breves ----------
 interface Toast { id: number; texto: string; tono: "ok" | "error" | "info"; deshacer?: () => void }
@@ -37,21 +37,34 @@ export function ProveedorAvisos({ children }: { children: ReactNode }) {
 }
 
 // ---------- hoja lateral / inferior ----------
+let hojasAbiertas = 0;
 export function Hoja({ abierta, onCerrar, titulo, sub, children, pie, ancha }: {
   abierta: boolean; onCerrar: () => void; titulo: ReactNode; sub?: ReactNode; children: ReactNode; pie?: ReactNode; ancha?: boolean;
 }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const previo = useRef<Element | null>(null);
+  // onCerrar cambia en cada dibujo: si el efecto dependiera de él, cada dato nuevo le quitaría el foco a quien está escribiendo.
+  const alCerrar = useRef(onCerrar);
+  useEffect(() => { alCerrar.current = onCerrar; }, [onCerrar]);
   useEffect(() => {
     if (!abierta) return;
     previo.current = document.activeElement;
-    const f = (e: KeyboardEvent) => { if (e.key === "Escape") onCerrar(); };
+    // con varias hojas una encima de otra, Escape cierra solo la de arriba
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const todas = document.querySelectorAll(".hoja");
+      if (todas[todas.length - 1] === ref.current) { e.preventDefault(); alCerrar.current(); }
+    };
     document.addEventListener("keydown", f);
-    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
-    setTimeout(() => ref.current?.focus(), 30);
-    return () => { document.removeEventListener("keydown", f); document.body.style.overflow = prev; (previo.current as HTMLElement | null)?.focus?.(); };
-  }, [abierta, onCerrar]);
+    hojasAbiertas++; document.body.style.overflow = "hidden";
+    const t = setTimeout(() => { if (!ref.current?.contains(document.activeElement)) ref.current?.focus(); }, 30);
+    return () => {
+      clearTimeout(t); document.removeEventListener("keydown", f);
+      if (--hojasAbiertas <= 0) { hojasAbiertas = 0; document.body.style.overflow = ""; }
+      (previo.current as HTMLElement | null)?.focus?.();
+    };
+  }, [abierta]);
   if (!abierta || typeof document === "undefined") return null;
   return createPortal(
     <div className="hoja-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
@@ -109,16 +122,36 @@ export function Cantidad({ valor, onCambio, min = 1, max = 999, unidad, grande }
   valor: number; onCambio: (n: number) => void; min?: number; max?: number; unidad?: string; grande?: boolean;
 }) {
   const poner = (n: number) => onCambio(Math.max(min, Math.min(max, Math.round(n) || min)));
+  // mientras se escribe se respeta lo escrito (también vacío); al salir se muestra el número que quedó
+  const [txt, setTxt] = useState<string | null>(null);
+  const escribir = (t: string) => {
+    const s = t.replace(/\D/g, "").slice(0, 5);
+    setTxt(s === "" || (Number(s) >= min && Number(s) <= max) ? s : null);
+    if (s !== "") poner(Number(s));
+  };
   return (
     <div className={`cantidad${grande ? " grande" : ""}`}>
       <button type="button" onClick={() => poner(valor - 1)} disabled={valor <= min} aria-label="Una menos"><Icono n="menos" /></button>
       <label>
-        <input inputMode="numeric" pattern="[0-9]*" value={valor} onChange={(e) => poner(Number(e.target.value.replace(/\D/g, "")))} onFocus={(e) => e.target.select()} aria-label="Cantidad" />
-        {unidad && <span>{unidad}</span>}
+        <input inputMode="numeric" pattern="[0-9]*" value={txt ?? valor} onChange={(e) => escribir(e.target.value)} onBlur={() => setTxt(null)} onFocus={(e) => e.target.select()} aria-label="Cantidad" />
+        {unidad && <span>{unidades(valor, unidad)}</span>}
       </label>
       <button type="button" onClick={() => poner(valor + 1)} disabled={valor >= max} aria-label="Una más"><Icono n="mas" /></button>
     </div>
   );
+}
+
+/** Campo de número: deja borrar y volver a escribir, y nunca entrega algo fuera del rango. */
+export function Numero({ valor, onCambio, min = 0, max = 99999, entero }: { valor: number; onCambio: (n: number) => void; min?: number; max?: number; entero?: boolean }) {
+  const [txt, setTxt] = useState<string | null>(null);
+  const escribir = (t: string) => {
+    let s = t.replace(",", ".").replace(/[^0-9.]/g, "");
+    if (entero) s = s.split(".")[0]!;
+    setTxt(s);
+    const n = Number(s);
+    if (s !== "" && Number.isFinite(n)) onCambio(Math.max(min, Math.min(max, n)));
+  };
+  return <input type="text" inputMode={entero ? "numeric" : "decimal"} value={txt ?? String(valor)} onChange={(e) => escribir(e.target.value)} onBlur={() => setTxt(null)} autoComplete="off" />;
 }
 
 /** Para acciones que no se pueden deshacer: hay que mantener apretado. */
@@ -197,10 +230,16 @@ export function Vacio({ icono = "inventario", titulo, texto, children }: { icono
 
 export function Campo({ etiqueta, children, ayuda }: { etiqueta: string; children: ReactNode; ayuda?: string }) {
   const id = useId();
+  const caja = useRef<HTMLDivElement>(null);
+  // une la etiqueta con su campo: tocar el nombre lo activa y el lector de pantalla lo lee
+  useEffect(() => {
+    const el = caja.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, textarea");
+    if (el && !el.id) el.id = id;
+  });
   return (
     <div className="campo-grupo">
       <label htmlFor={id}>{etiqueta}</label>
-      <div data-campo-id={id}>{children}</div>
+      <div ref={caja}>{children}</div>
       {ayuda && <small>{ayuda}</small>}
     </div>
   );

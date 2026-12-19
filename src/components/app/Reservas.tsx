@@ -5,9 +5,12 @@ import { useMemo, useState } from "react";
 import { useDatos, type Api } from "@/lib/datos";
 import { actualizar, borrar, insertar, llamar } from "@/lib/acciones";
 import type { Producto, Reserva } from "@/lib/tipos";
-import { fechaLarga, hoyISO, plano, plural, sumarDias } from "@/lib/util";
+import { fechaLarga, hoyISO, plural, sumarDias } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
 import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso } from "./ui";
+import { buscar, camposProducto } from "@/lib/buscar";
+import { ROLES } from "@/lib/tipos";
+import { Elegir, Parecido } from "./Elegir";
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : "");
 export const horario = (r: Pick<Reserva, "hora_inicio" | "hora_fin">) =>
@@ -28,7 +31,7 @@ export const puedeCambiar = (api: Api, r: Reserva) =>
 /** Cuántos quedan libres de un producto ese día, sin contar esta reserva. */
 const libresEl = (api: Api, p: Producto, fecha: string, sin?: string) => {
   // Lo prestado que vuelve antes del día del curso también cuenta.
-  const vuelven = api.abiertos.filter((v) => v.producto?.codigo === p.codigo && v.prestamo.vuelve_el < fecha && !v.atrasado).reduce((n, v) => n + v.cantidad, 0);
+  const vuelven = api.prestadoAhora.filter((v) => v.producto === p.codigo && v.vuelve_el < fecha && v.vuelve_el >= api.hoy).reduce((n, v) => n + v.cantidad, 0);
   return api.enCasa(p) + vuelven - api.reservadoEl(p.codigo, fecha, sin);
 };
 
@@ -131,7 +134,7 @@ function TarjetaReserva({ r, onEditar, onEntregar }: { r: Reserva; onEditar: () 
           return (
             <li key={i.producto} className={corto ? "falta" : ""}>
               <IconoProducto p={p} tam={30} />
-              <span>{p.nombre}{apartada && <small className="res-hay">{corto ? `Faltan ${i.cantidad - Math.max(0, libres)}` : `Hay ${libres} ${libres === 1 ? "libre" : "libres"}`}</small>}</span>
+              <span>{p.nombre}{apartada && <small className="res-hay">{corto ? `${i.cantidad - Math.max(0, libres) === 1 ? "Falta" : "Faltan"} ${i.cantidad - Math.max(0, libres)}` : `Hay ${libres} ${libres === 1 ? "libre" : "libres"}`}</small>}</span>
               <b>×{i.cantidad}</b>
             </li>
           );
@@ -193,11 +196,8 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
   const [guardando, setGuardando] = useState(false);
   const gente = api.personas.filter((p) => p.activo && p.rol !== "consulta");
 
-  const encontrados = useMemo(() => {
-    const t = plano(q.trim()).split(/\s+/).filter(Boolean);
-    if (!t.length) return [];
-    return api.productos.filter((p) => p.activo && !items.some((i) => i.producto === p.codigo) && t.every((x) => plano(`${p.nombre} ${p.codigo}`).includes(x))).slice(0, 6);
-  }, [q, api.productos, items]);
+  const { lista: calzan, parecido } = useMemo(() => buscar(q.trim() ? api.productos.filter((p) => p.activo && !items.some((i) => i.producto === p.codigo)) : [], q, (p) => camposProducto(api, p)), [q, api, items]);
+  const encontrados = calzan.slice(0, 6);
 
   const poner = (producto: string, cantidad: number) => setItems((xs) => xs.some((i) => i.producto === producto) ? xs.map((i) => (i.producto === producto ? { ...i, cantidad } : i)) : [...xs, { producto, cantidad }]);
   const desdeKit = (id: string) => {
@@ -227,7 +227,10 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
     if (!id) { setGuardando(false); aviso("No se pudo guardar la reserva.", { tono: "error" }); return; }
     const r2 = await insertar("reserva_items", items.map((i) => ({ reserva_id: id, producto: i.producto, cantidad: i.cantidad })));
     setGuardando(false);
-    if (!r2.ok) { aviso(r2.error, { tono: "error" }); return; }
+    if (!r2.ok) {
+      if (!reserva) await borrar("reservas", { id }); // no dejar una reserva vacía si el material no entró
+      aviso(r2.error, { tono: "error" }); return;
+    }
     aviso(reserva ? "Reserva actualizada." : `Material apartado para el ${fechaLarga(fecha)}.`);
     await recargar(); onGuardada?.(); onCerrar();
   };
@@ -244,7 +247,7 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
       {horasMal && <Insignia tono="alerta" icono="alerta">La hora de fin tiene que ser después de la de inicio</Insignia>}
       <Campo etiqueta="Responsable">
         {esMentor ? <div className="fila junto"><Avatar nombre={api.yo!.nombre} tam={30} /><b>{api.yo!.nombre}</b></div>
-          : <select value={persona} onChange={(e) => setPersona(e.target.value)} aria-label="Responsable"><option value="">Sin responsable</option>{gente.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
+          : <Elegir etiqueta="Responsable" vacia="Sin responsable" limpiar valor={persona} onCambio={setPersona} opciones={gente.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} />}
       </Campo>
       <Campo etiqueta="Área"><Chips etiqueta="Área" valor={rama} onCambio={(v) => setRama(rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} /></Campo>
       <Campo etiqueta="Dónde es (opcional)"><select value={ambiente} onChange={(e) => setAmbiente(e.target.value)} aria-label="Cuarto"><option value="">Sin cuarto</option>{api.ambientes.filter((a) => a.activo).map((a) => <option key={a.letra} value={a.letra}>{a.letra} · {a.nombre}</option>)}</select></Campo>
@@ -259,6 +262,8 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
           </select>
         )}
         <div className="campo-buscar" style={{ maxWidth: "none" }}><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar material para agregar…" aria-label="Buscar material para agregar" autoComplete="off" /></div>
+        <Parecido q={q} hay={parecido} />
+        {q.trim() && !encontrados.length && <p className="sub" style={{ margin: 0 }}>No encontré nada con «{q.trim()}».</p>}
         {encontrados.length > 0 && (
           <div className="lista res-encontrados">
             {encontrados.map((p) => { const libres = libresEl(api, p, fecha, reserva?.id); return (

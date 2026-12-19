@@ -3,11 +3,12 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useDatos } from "@/lib/datos";
 import { llamar } from "@/lib/acciones";
-import { GUARDA, type Mueble, type Producto, type Stock } from "@/lib/tipos";
+import { GUARDA, type Mueble, type Producto, type Stock, ROLES, TIPOS_MUEBLE } from "@/lib/tipos";
 import { bs, fechaCorta, hoyISO, sumarDias } from "@/lib/util";
 import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Segmentado, useAviso } from "./ui";
 import { IconoProducto, CajaIso } from "./iconos";
 import { Icono } from "./iconos";
+import { Elegir } from "./Elegir";
 
 export type Accion =
   | { tipo: "sacar"; producto: string; stockId?: string; activo?: string }
@@ -80,11 +81,9 @@ export function SelectorPersona({ valor, onCambio, texto, onTexto }: { valor: st
   const gente = api.personas.filter((p) => p.activo && p.rol !== "consulta");
   return (
     <div className="pila" style={{ gap: 8 }}>
-      <select value={valor} onChange={(e) => { onCambio(e.target.value); const p = api.persona.get(e.target.value); if (p) onTexto(p.nombre); }} aria-label="Persona">
-        <option value="">Elige a una persona…</option>
-        {gente.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-        <option value="__otra">Alguien que no está en la lista</option>
-      </select>
+      <Elegir etiqueta="Persona" vacia="Elige a una persona…" valor={valor} onCambio={(v) => { onCambio(v); const p = api.persona.get(v); onTexto(p ? p.nombre : ""); }}
+        libre={(t) => { onCambio("__otra"); onTexto(t); }}
+        opciones={[...gente.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] })), { v: "__otra", l: "Alguien que no está en la lista" }]} />
       {valor === "__otra" && <input aria-label="Nombre de quien lo lleva" autoComplete="off" type="text" placeholder="Nombre de quien lo lleva…" value={texto} onChange={(e) => onTexto(e.target.value)} autoFocus />}
     </div>
   );
@@ -138,7 +137,7 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
       p_tipo: tipo, p_stock: esActivo ? null : stockId, p_activo: esActivo ? activoSel : null, p_cantidad: esActivo ? 1 : cant,
       p_para: nombre.trim(), p_persona: persona && persona !== "__otra" ? persona : null, p_externo: externo, p_institucion: externo ? institucion.trim() : null,
       p_uso: uso.trim() || null, p_rama: rama || null, p_autorizado: autoriza || null, p_vuelve: modo === "prestar" ? vuelve : null,
-    }, modo === "prestar" ? `${prod.nombre} prestado a ${nombre.trim()}.` : `Salieron ${esActivo ? 1 : cant} de ${prod.nombre}.`,
+    }, modo === "prestar" ? `Préstamo anotado: ${prod.nombre} para ${nombre.trim()}.` : `${cant === 1 ? "Salió" : "Salieron"} ${cant} de ${prod.nombre}.`,
     `${modo === "prestar" ? "Préstamo" : "Salida"} de ${prod.nombre}`);
   };
 
@@ -182,7 +181,7 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
           <Campo etiqueta="Institución"><input type="text" value={institucion} onChange={(e) => setInstitucion(e.target.value)} placeholder="Ej.: Colegio San Agustín" /></Campo>
           {necesitaAut && (
             <Campo etiqueta="Quién lo autoriza" ayuda="Un préstamo fuera de ASTRA necesita la firma de un directivo o del administrador.">
-              <select value={autoriza} onChange={(e) => setAutoriza(e.target.value)}><option value="">Elige…</option>{autorizadores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>
+              <Elegir etiqueta="Quién lo autoriza" vacia="Elige…" valor={autoriza} onCambio={setAutoriza} opciones={autorizadores.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} />
             </Campo>
           )}
         </div>
@@ -250,10 +249,7 @@ export function SelectorLugar({ valor, onCambio }: { valor: Lugar; onCambio: (l:
         <select value={valor.ambiente} onChange={(e) => onCambio({ ambiente: e.target.value, mueble: "", lado: 1, nivel: 1, pos: 1, caja: "" })} aria-label="Cuarto">
           {api.ambientes.filter((x) => x.activo).map((x) => <option key={x.letra} value={x.letra}>{x.nombre}</option>)}
         </select>
-        <select value={valor.mueble} onChange={(e) => elegirMueble(e.target.value)} aria-label="Mueble">
-          <option value="">Mueble…</option>
-          {muebles.map((x) => <option key={x.id} value={x.id}>{x.codigo}{x.nombre ? ` · ${x.nombre}` : ""}</option>)}
-        </select>
+        <Elegir etiqueta="Mueble" vacia="Mueble…" valor={valor.mueble} onCambio={elegirMueble} opciones={muebles.map((x) => ({ v: x.id, l: `${x.codigo ?? ""}${x.nombre ? ` · ${x.nombre}` : ""}`, s: TIPOS_MUEBLE[x.tipo] }))} />
       </div>
       {m && m.tipo === "mesa" && <Chips etiqueta="Dónde en la mesa" valor={String(valor.nivel)} onCambio={(v) => poner({ nivel: Number(v) })} opciones={[{ v: "1", l: "Encima" }, { v: "2", l: "Debajo" }]} />}
       {m && m.tipo !== "mesa" && m.tipo !== "zona_piso" && (
@@ -296,8 +292,8 @@ function Reponer({ producto, onCerrar }: { producto: string; onCerrar: () => voi
   };
   const guardar = async () => { const ok = await entrar(); if (ok) await anotar(); };
   const entrar = () => otro
-    ? enviar("stock_colocar", { p_producto: producto, p_mueble: lugar.mueble, p_lado: lugar.lado, p_nivel: lugar.nivel, p_posicion: lugar.pos, p_caja: lugar.caja || null, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `Se pusieron ${cant} de ${prod.nombre}.`)
-    : enviar("mov_registrar", { p_tipo: "entrada", p_stock: dest, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `Entraron ${cant} de ${prod.nombre}.`, `Entrada de ${prod.nombre}`);
+    ? enviar("stock_colocar", { p_producto: producto, p_mueble: lugar.mueble, p_lado: lugar.lado, p_nivel: lugar.nivel, p_posicion: lugar.pos, p_caja: lugar.caja || null, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `${cant === 1 ? "Se puso" : "Se pusieron"} ${cant} de ${prod.nombre}.`)
+    : enviar("mov_registrar", { p_tipo: "entrada", p_stock: dest, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `${cant === 1 ? "Entró" : "Entraron"} ${cant} de ${prod.nombre}.`, `Entrada de ${prod.nombre}`);
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Reponer" sub={prod.nombre}
       pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={!listo || enviando} onClick={() => void guardar()}>Registrar entrada</button></>}>
@@ -339,7 +335,7 @@ function Contar({ stockId, onCerrar }: { stockId: string; onCerrar: () => void }
       <Cabecera p={prod} />
       <div className="tarjeta-int"><span className="sub">El sistema dice</span><b className="cifra">{s.cantidad}</b></div>
       <Campo etiqueta="Cuántos hay de verdad"><Cantidad valor={n} onCambio={setN} min={0} unidad={prod.unidad} grande /></Campo>
-      {dif !== 0 && <Insignia tono={dif < 0 ? "alerta" : "aviso"} icono="alerta">{dif > 0 ? `Sobran ${dif}` : `Faltan ${-dif}`} — queda anotado como ajuste</Insignia>}
+      {dif !== 0 && <Insignia tono={dif < 0 ? "alerta" : "aviso"} icono="alerta">{dif > 0 ? `${dif === 1 ? "Sobra" : "Sobran"} ${dif}` : `${dif === -1 ? "Falta" : "Faltan"} ${-dif}`} — queda anotado como ajuste</Insignia>}
     </Hoja>
   );
 }
@@ -366,7 +362,7 @@ function Baja({ a, onCerrar }: { a: Extract<Accion, { tipo: "baja" }>; onCerrar:
       <Campo etiqueta="De dónde"><ElegirLugar filas={filas} valor={stockId} onCambio={(id) => { setStockId(id); setCant(1); }} /></Campo>
       <Campo etiqueta="Cuántos"><Cantidad valor={cant} onCambio={setCant} max={Math.max(1, fila?.cantidad ?? 1)} unidad={prod.unidad} /></Campo>
       <Campo etiqueta="Motivo"><input type="text" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: se rompió en el taller" /></Campo>
-      {esStaff && <Campo etiqueta="Quién lo autoriza" ayuda="El staff necesita la autorización de un directivo o del administrador."><select value={autoriza} onChange={(e) => setAutoriza(e.target.value)}><option value="">Elige…</option>{aut.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>}
+      {esStaff && <Campo etiqueta="Quién lo autoriza" ayuda="El staff necesita la autorización de un directivo o del administrador."><Elegir etiqueta="Quién lo autoriza" vacia="Elige…" valor={autoriza} onCambio={setAutoriza} opciones={aut.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} /></Campo>}
       <Mantener deshabilitado={!listo || enviando} onConfirmar={() => void enviar("mov_registrar", { p_tipo: "baja", p_stock: stockId, p_cantidad: cant, p_motivo: motivo.trim(), p_autorizado: autoriza || null }, "Baja registrada.")}>Mantén apretado para dar de baja</Mantener>
     </Hoja>
   );
@@ -421,7 +417,7 @@ function KitSacar({ id, onCerrar }: { id: string; onCerrar: () => void }) {
       <div className="lista">
         {items.map((i) => { const p = api.producto.get(i.producto); const hay = p ? api.enCasa(p) : 0; return (
           <div key={i.producto} className="fila-item" style={{ cursor: "default" }}>
-            {p && <IconoProducto p={p} tam={36} />}<div><span className="t">{p?.nombre ?? i.producto}</span><span className="s">{hay < i.cantidad ? `Faltan ${i.cantidad - hay}` : `Hay ${hay}`}</span></div>
+            {p && <IconoProducto p={p} tam={36} />}<div><span className="t">{p?.nombre ?? i.producto}</span><span className="s">{hay < i.cantidad ? `${i.cantidad - hay === 1 ? "Falta" : "Faltan"} ${i.cantidad - hay}` : `Hay ${hay}`}</span></div>
             <b className="cifra">×{i.cantidad}</b>
           </div>); })}
       </div>

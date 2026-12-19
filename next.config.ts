@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  devIndicators: false, // el botón de Next tapaba el título en el celular
   turbopack: {
     rules: {
       "*.css": {
