@@ -1,0 +1,11 @@
+/* Página no encontrada */
+body:has(.perdido) { background: #050b1f; }
+.perdido { position: relative; isolation: isolate; overflow: hidden; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px 24px 200px; text-align: center; color: #eaf2ff; }
+.perdido > .fondo-espacio { position: fixed; inset: 0; z-index: -3; width: 100%; height: 100%; pointer-events: none; }
+.perdido > .andes { position: absolute; z-index: -2; left: 50%; bottom: 0; width: max(100%, 1180px); max-width: none; height: clamp(170px, 18vw, 320px); translate: -50% 0; }
+.perdido > .astronauta { width: 150px; height: auto; overflow: visible; rotate: -12deg; }
+.perdido h1 { font-size: clamp(30px, 5vw, 48px); font-weight: 700; font-stretch: 112%; text-wrap: balance; }
+.perdido p { margin: 0; color: rgba(234, 242, 255, 0.78); font-size: 17px; }
+.perdido a { margin-top: 8px; display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 14px; background: #2a63f0; color: #fff; font-weight: 700; text-decoration: none; }
+@media (prefers-reduced-motion: no-preference) { .perdido > .astronauta { animation: perdido-gira 9s ease-in-out infinite alternate; } }
+@keyframes perdido-gira { from { transform: translate(-16px, 8px) rotate(-10deg); } to { transform: translate(18px, -14px) rotate(16deg); } }

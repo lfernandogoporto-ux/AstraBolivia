@@ -8,6 +8,8 @@ import { ROLES, type Persona, type Rol } from "@/lib/tipos";
 import { crearTablet } from "@/app/(app)/personas/acciones";
 import { Icono } from "./iconos";
 import { Avatar, Campo, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso } from "./ui";
+import { buscar } from "@/lib/buscar";
+import { Parecido } from "./Elegir";
 
 const EXPLICA: Record<Rol, string> = {
   admin: "Hace todo, incluso cambiar personas y borrar datos.",
@@ -22,19 +24,24 @@ export function Personas() {
   const [vista, setVista] = useState<"personas" | "tablets">("personas");
   const [editar, setEditar] = useState<Persona | "nueva" | null>(null);
   const [tab, setTab] = useState(false);
+  const [q, setQ] = useState("");
   if (!api.puede("admin", "directivo")) return <div className="pagina"><Vacio icono="candado" titulo="Esta pantalla es de la dirección" /></div>;
   const esAdmin = api.puede("admin");
   const gente = api.personas.filter((p) => p.rol !== "consulta" || !api.tablets.some((t) => t.user_id === p.user_id));
+  const { lista: vistas, parecido } = buscar(gente, q, (p) => [p.nombre, `${p.codigo ?? ""} ${ROLES[p.rol]}`, `${p.rama ? api.rama.get(p.rama)?.nombre ?? "" : ""} ${api.cuartos.filter((c) => c.persona_id === p.id).map((c) => api.ambiente.get(c.ambiente)?.nombre ?? "").join(" ")}`]);
   const orden: Rol[] = ["admin", "directivo", "staff", "mentor", "consulta"];
   return (
     <div className="pagina">
       <div className="barra-filtros">
         <Segmentado etiqueta="Qué ver" valor={vista} onCambio={setVista} opciones={[{ v: "personas", l: `Personas (${gente.length})` }, { v: "tablets", l: `Tablets (${api.tablets.length})` }]} />
+        {vista === "personas" && <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, rol o cuarto que cuida" aria-label="Buscar personas" autoComplete="off" /></div>}
         {esAdmin && (vista === "personas" ? <button className="btn" onClick={() => setEditar("nueva")}><Icono n="mas" s={18} />Invitar persona</button> : <button className="btn" onClick={() => setTab(true)}><Icono n="mas" s={18} />Nueva tablet</button>)}
       </div>
+      <Parecido q={q} hay={vista === "personas" && parecido} />
+      {vista === "personas" && vistas.length === 0 && <section className="tarjeta"><Vacio icono="buscar" titulo={`No encontré a «${q.trim()}»`} /></section>}
       {vista === "personas" ? (
         <div className="rejilla-personas">
-          {gente.slice().sort((a, b) => orden.indexOf(a.rol) - orden.indexOf(b.rol) || a.nombre.localeCompare(b.nombre, "es")).map((p) => {
+          {(q.trim() ? vistas : gente.slice().sort((a, b) => orden.indexOf(a.rol) - orden.indexOf(b.rol) || a.nombre.localeCompare(b.nombre, "es"))).map((p) => {
             const cuartos = api.cuartos.filter((c) => c.persona_id === p.id);
             return (
               <button key={p.id} type="button" className={`tarjeta persona${p.activo ? "" : " inactiva"}`} onClick={() => esAdmin && setEditar(p)}>
@@ -76,21 +83,30 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
     void createClient().from("personas_contacto").select("correo, telefono").eq("persona_id", persona.id).maybeSingle().then(({ data }) => { setCorreo(data?.correo ?? ""); setTel(data?.telefono ?? ""); });
   }, [persona]);
 
+  const soyYo = !!persona && persona.id === api.yo?.id; // nadie se quita a sí mismo el rol: se quedaría sin poder entrar a arreglarlo
+  const correoBien = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo.trim());
   const guardar = async () => {
+    // solo administradores y directivos autorizan: si cambia de rol, se apaga
+    const puede_autorizar = (f.rol === "admin" || f.rol === "directivo") && f.puede_autorizar;
     setGuardando(true);
     let id = persona?.id;
-    if (persona) { const r = await actualizar("personas", { ...f, nombre: f.nombre.trim(), rama: f.rama || null }, { id: persona.id }); if (!r.ok) { setGuardando(false); return aviso(r.error, { tono: "error" }); } }
+    if (persona) { const r = await actualizar("personas", { ...f, puede_autorizar, nombre: f.nombre.trim(), rama: f.rama || null }, { id: persona.id }); if (!r.ok) { setGuardando(false); return aviso(r.error, { tono: "error" }); } }
     else {
       const n = api.personas.reduce((a, p) => Math.max(a, Number((p.codigo ?? "").replace(/\D/g, "")) || 0), 0) + 1;
-      const r = await insertar<{ id: string }>("personas", { ...f, nombre: f.nombre.trim(), rama: f.rama || null, codigo: `PER-${String(n).padStart(3, "0")}` });
+      const r = await insertar<{ id: string }>("personas", { ...f, puede_autorizar, nombre: f.nombre.trim(), rama: f.rama || null, codigo: `PER-${String(n).padStart(3, "0")}` });
       if (!r.ok) { setGuardando(false); return aviso(r.error, { tono: "error" }); } id = r.datos?.[0]?.id;
     }
     if (id) {
-      if (correo.trim() || tel.trim()) await createClient().from("personas_contacto").upsert({ persona_id: id, correo: correo.trim().toLowerCase() || null, telefono: tel.trim() || null });
+      const fallas: string[] = [];
+      if (persona || correo.trim() || tel.trim()) {
+        const { error } = await createClient().from("personas_contacto").upsert({ persona_id: id, correo: correo.trim().toLowerCase() || null, telefono: tel.trim() || null });
+        if (error) fallas.push("el correo o el teléfono");
+      }
       await borrar("cuartos_a_cargo", { persona_id: id }).catch(() => null);
       const filas = Object.entries(cuartos).filter(([, c]) => c).map(([ambiente, cargo]) => ({ persona_id: id, ambiente, cargo }));
-      if (filas.length && (f.rol === "staff" || f.rol === "mentor")) await insertar("cuartos_a_cargo", filas);
-      if (pin.trim()) { const r = await llamar("admin_poner_pin", { p_persona: id, p_pin: pin.trim() }); if (!r.ok) aviso(r.error, { tono: "error" }); }
+      if (filas.length && (f.rol === "staff" || f.rol === "mentor")) { const c = await insertar("cuartos_a_cargo", filas); if (!c.ok) fallas.push("los cuartos"); }
+      if (pin.trim()) { const r = await llamar("admin_poner_pin", { p_persona: id, p_pin: pin.trim() }); if (!r.ok) fallas.push("el PIN"); }
+      if (fallas.length) aviso(`La ficha se guardó, pero faltó guardar ${fallas.join(" y ")}. Ábrela y prueba de nuevo.`, { tono: "error" });
     }
     setGuardando(false); aviso(persona ? "Persona guardada." : "Persona agregada."); await recargar(); onCerrar();
   };
@@ -98,11 +114,11 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
   const linkMsg = `Hola ${f.nombre.split(" ")[0]}, ya estás en el inventario de ASTRA. Entra a ${typeof window !== "undefined" ? window.location.origin : ""}/entrar, toca “Olvidé mi contraseña”, escribe ${correo || "tu correo"} y crea tu clave desde el link que te llega.`;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={persona ? persona.nombre : "Invitar persona"} sub={persona?.codigo ?? undefined}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando || f.nombre.trim().length < 2 || (!persona && !correo.includes("@"))} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando || f.nombre.trim().length < 2 || (persona ? !!correo.trim() && !correoBien : !correoBien) || (pin !== "" && pin.length !== 4)} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
       <Campo etiqueta="Nombre completo"><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!persona} /></Campo>
       <Campo etiqueta="Correo" ayuda={persona?.user_id ? "Ya tiene cuenta." : "Con este correo se une a su ficha al entrar por primera vez."}><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.com" /></Campo>
       <Campo etiqueta="Teléfono (opcional)"><input type="text" value={tel} onChange={(e) => setTel(e.target.value)} /></Campo>
-      <Campo etiqueta="Qué puede hacer" ayuda={EXPLICA[f.rol]}><Chips etiqueta="Rol" valor={f.rol} onCambio={(v) => poner("rol", v)} opciones={(Object.keys(ROLES) as Rol[]).map((r) => ({ v: r, l: ROLES[r] }))} /></Campo>
+      <Campo etiqueta="Qué puede hacer" ayuda={soyYo ? "Tu propio rol lo tiene que cambiar otro administrador." : EXPLICA[f.rol]}>{soyYo ? <b>{ROLES[f.rol]}</b> : <Chips etiqueta="Rol" valor={f.rol} onCambio={(v) => poner("rol", v)} opciones={(Object.keys(ROLES) as Rol[]).map((r) => ({ v: r, l: ROLES[r] }))} />}</Campo>
       {(f.rol === "directivo" || f.rol === "admin") && <label className="interruptor"><input type="checkbox" checked={f.puede_autorizar} onChange={(e) => poner("puede_autorizar", e.target.checked)} /><span>Puede autorizar bajas y préstamos externos</span></label>}
       <Campo etiqueta="Área"><Chips etiqueta="Área" valor={f.rama} onCambio={(v) => poner("rama", f.rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} /></Campo>
       {(f.rol === "staff" || f.rol === "mentor") && (
@@ -113,9 +129,9 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
           </div>
         </Campo>
       )}
-      <Campo etiqueta="PIN de la tablet (4 números)" ayuda={api.conPin.has(persona?.id ?? "") ? "Ya tiene PIN. Escribe uno nuevo solo si quieres cambiarlo." : "Con el PIN registra lo que saca en la tablet del cuarto."}><input type="text" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" /></Campo>
-      {persona && <label className="interruptor"><input type="checkbox" checked={!f.activo} onChange={(e) => poner("activo", !e.target.checked)} /><span>Ya no trabaja con ASTRA (se desactiva, la historia queda)</span></label>}
-      {!persona && correo.includes("@") && <div className="tarjeta-int" style={{ display: "grid" }}><b>Mensaje para mandarle</b><p className="sub" style={{ margin: "4px 0 8px" }}>{linkMsg}</p><button className="btn sec chico" onClick={() => { void navigator.clipboard.writeText(linkMsg); aviso("Mensaje copiado."); }}><Icono n="copiar" s={16} />Copiar</button></div>}
+      <Campo etiqueta="PIN de la tablet (4 números)" ayuda={api.conPin.has(persona?.id ?? "") ? "Ya tiene PIN. Escribe uno nuevo solo si quieres cambiarlo." : "Con el PIN registra lo que saca en la tablet del cuarto."}><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" /></Campo>
+      {persona && !soyYo && <label className="interruptor"><input type="checkbox" checked={!f.activo} onChange={(e) => poner("activo", !e.target.checked)} /><span>Ya no trabaja con ASTRA (se desactiva, la historia queda)</span></label>}
+      {!persona && correoBien && <div className="tarjeta-int" style={{ display: "grid" }}><b>Mensaje para mandarle</b><p className="sub" style={{ margin: "4px 0 8px" }}>{linkMsg}</p><button className="btn sec chico" onClick={() => { void navigator.clipboard.writeText(linkMsg); aviso("Mensaje copiado."); }}><Icono n="copiar" s={16} />Copiar</button></div>}
     </Hoja>
   );
 }

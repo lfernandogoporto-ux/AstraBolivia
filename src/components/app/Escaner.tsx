@@ -51,7 +51,7 @@ export function Escaner({ abierto, onCerrar }: { abierto: boolean; onCerrar: () 
   return (
     <Hoja abierta={abierto} onCerrar={onCerrar} titulo="Escanear etiqueta" sub="Apunta la cámara al QR de la caja, mueble o equipo">
       <div className="escaner"><video ref={video} muted playsInline aria-label="Cámara" /><span className="escaner-marco" aria-hidden="true" /></div>
-      {error && <p role="alert" className="sub" style={{ color: "#b00c4a", margin: 0 }}>{error}</p>}
+      {error && <p role="alert" className="sub" style={{ color: "var(--senal-txt)", margin: 0 }}>{error}</p>}
       <form onSubmit={(e) => { e.preventDefault(); ir(codigo); }} className="fila" style={{ flexWrap: "nowrap" }}>
         <input type="text" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="O escribe el código (CJ-0011, AST-00007…)" aria-label="Código" />
         <button className="btn" type="submit" disabled={!codigo.trim()} aria-label="Buscar ese código"><Icono n="der" s={18} /></button>

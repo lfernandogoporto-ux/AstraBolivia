@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
-import { bs, hoyISO, fechaDocumento, fechaLarga, plural } from "@/lib/util";
+import { bs, hoyISO, fechaDocumento, fechaLarga, plural, unidades } from "@/lib/util";
 import { pdfCompras } from "@/lib/pdf";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
@@ -26,7 +26,7 @@ export function Reponer() {
   const elegidos = items.filter((i) => !fuera.has(i.p.codigo));
   const total = elegidos.reduce((s, i) => s + (Number(costos.get(i.p.codigo)) || 0) * n(i.p.codigo, i.sugerida), 0);
 
-  const texto = () => [`*Lista de compras · ASTRA Bolivia*`, fechaLarga(hoyISO()), "", ...elegidos.map((i) => `• ${n(i.p.codigo, i.sugerida)} ${i.p.unidad} — ${i.p.nombre}${i.p.especificacion ? ` (${i.p.especificacion})` : ""}`), ...(verCosto && total ? ["", `Total estimado: ${bs(total)}`] : [])].join("\n");
+  const texto = () => [`*Lista de compras · ASTRA Bolivia*`, fechaLarga(hoyISO()), "", ...elegidos.map((i) => `• ${n(i.p.codigo, i.sugerida)} ${unidades(n(i.p.codigo, i.sugerida), i.p.unidad)} — ${i.p.nombre}${i.p.especificacion ? ` (${i.p.especificacion})` : ""}`), ...(verCosto && total ? ["", `Total estimado: ${bs(total)}`] : [])].join("\n");
   const copiar = async () => { await navigator.clipboard.writeText(texto()); aviso("Lista copiada. Pégala en WhatsApp."); };
   const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(texto())}`, "_blank", "noopener");
   const bajarPdf = async () => {
@@ -35,7 +35,7 @@ export function Reponer() {
       await pdfCompras({
         hoy: fechaDocumento(hoyISO()), conPrecios: verCosto, total: bs(total), sinPrecio: elegidos.filter((i) => !costos.get(i.p.codigo)).length,
         filas: elegidos.map((i) => { const q = n(i.p.codigo, i.sugerida), cu = Number(costos.get(i.p.codigo)) || 0; return {
-          codigo: i.p.codigo, nombre: i.p.nombre, detalle: i.p.especificacion ?? "", cantidad: `${q} ${i.p.unidad}`, hay: api.enCasa(i.p), minimo: i.p.stock_minimo,
+          codigo: i.p.codigo, nombre: i.p.nombre, detalle: i.p.especificacion ?? "", cantidad: `${q} ${unidades(q, i.p.unidad)}`, hay: api.enCasa(i.p), minimo: i.p.stock_minimo,
           agotado: api.estado(i.p) === "agotado", precio: cu ? bs(cu) : "-", subtotal: cu ? bs(cu * q) : "-" }; }),
       }, `compras-astra-${hoyISO()}.pdf`);
     } catch { aviso("No se pudo armar el PDF. Prueba de nuevo.", { tono: "error" }); }

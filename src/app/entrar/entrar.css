@@ -1,32 +1,29 @@
-/* Entrada: el mismo cielo de la presentación, con el plano de la base y un panel de vidrio oscuro. */
+/* Entrada: el cohete de ASTRA esperando en su plataforma, con el mismo cielo del sistema. */
 body:has(.entrar) { background: #050b1f; }
+.entrar > .fondo-espacio, .clave > .fondo-espacio { position: fixed; inset: 0; z-index: -3; width: 100%; height: 100%; pointer-events: none; }
 
 .entrar {
   --hielo: #9ec5ff;
   --nieve: #eaf2ff;
-  --tenue: rgba(234, 242, 255, 0.7);
-  --borde: rgba(158, 197, 255, 0.2);
+  --tenue: rgba(234, 242, 255, 0.76);
+  --borde: rgba(158, 197, 255, 0.24);
   --amarillo: #f4e400;
+  --andes: clamp(190px, 19vw, 340px);
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr);
   align-items: center;
   gap: clamp(24px, 4vw, 64px);
-  padding: clamp(24px, 4vw, 56px);
+  padding: clamp(24px, 3.4vw, 52px);
   color: var(--nieve);
-  background: radial-gradient(100% 80% at 20% 10%, #163a82 0%, #0b1f4b 36%, #050b1f 75%);
   overflow: hidden;
 }
-.entrar-cielo { position: absolute; inset: 0; z-index: -1; }
-.entrar-cielo > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.entrar .estrellas circle { fill: #fff; }
-.entrar .estrellas .brilla { animation: titila 5s ease-in-out infinite; }
-@keyframes titila { 50% { opacity: 0.12; } }
+.entrar > .andes { position: absolute; z-index: -2; left: 50%; bottom: 0; width: max(100%, 1180px); max-width: none; height: var(--andes); translate: -50% 0; }
 
-/* ---- el plano ---- */
-.lado-plano { display: flex; flex-direction: column; gap: clamp(20px, 3vw, 36px); justify-content: center; }
+/* ---- la plataforma ---- */
+.lado-escena { align-self: stretch; display: flex; flex-direction: column; gap: 14px; }
 .marca {
   display: inline-flex;
   align-items: center;
@@ -39,60 +36,73 @@ body:has(.entrar) { background: #050b1f; }
   letter-spacing: 0.02em;
 }
 .marca b { font-weight: 400; color: var(--tenue); }
-.lema { margin: 0; color: var(--tenue); font-size: 17px; max-width: 42ch; }
+.lema { margin: 0; color: var(--tenue); font-size: 17px; max-width: 34ch; text-wrap: pretty; }
+.escena { position: relative; flex: 1; align-self: center; display: flex; align-items: flex-end; justify-content: center; min-height: 0; width: min(100%, 700px); margin-bottom: -2dvh; }
+.escena-svg { display: block; width: auto; max-width: 100%; height: min(74dvh, 720px); overflow: visible; }
+.cohete-nombre { font: 800 35px var(--font-saira), sans-serif; font-stretch: 125%; letter-spacing: 0.06em; fill: #0b1f4b; }
+.carga { position: absolute; left: calc(50% + min(23dvh, 220px)); bottom: 3%; display: flex; align-items: flex-end; }
+.carga svg { height: auto; width: min(9dvh, 84px); margin-right: -10px; }
+.carga svg:nth-child(2) { width: min(11dvh, 100px); }
+.carga svg:nth-child(3) { width: min(7.5dvh, 68px); }
+.astro-entrar { position: absolute; right: calc(50% + min(31dvh, 300px)); bottom: 7%; width: min(15dvh, 140px); height: auto; overflow: visible; filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.45)); }
+.saludo-brazo { transform-origin: 150px 116px; }
 
-.plano { width: 100%; height: auto; max-height: 58dvh; overflow: visible; }
-.plano .cuarto polygon {
-  fill: rgba(158, 197, 255, 0.05);
-  stroke: rgba(158, 197, 255, 0.75);
-  stroke-width: 0.45;
-  stroke-linejoin: miter;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-.plano .cuarto.apagado polygon { stroke: rgba(158, 197, 255, 0.3); fill: none; }
-.plano text { fill: var(--nieve); font-family: var(--font-saira), sans-serif; }
-.plano .letra { font-size: 6px; font-weight: 800; font-stretch: 115%; fill: var(--hielo); }
-.plano .nombre { font-size: 2.7px; font-weight: 500; fill: var(--tenue); }
-.plano .apagado .nombre { fill: rgba(234, 242, 255, 0.4); }
-
-/* El único momento orquestado: el plano se traza cuarto por cuarto */
+/* estados: quieto → motores prendidos → despega */
+.cohete { transform-box: fill-box; transform-origin: 50% 100%; }
+.cohete-fuego { transform-box: fill-box; transform-origin: 50% 0; opacity: 0; }
+.brillo-motor, .humo circle { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.humo { filter: blur(5px); }
+.brazo { transform-origin: 204px 330px; transition: transform 500ms var(--fuera); }
+.brazo + .brazo { transform-origin: 204px 486px; }
 @media (prefers-reduced-motion: no-preference) {
-  .plano .cuarto polygon { animation: trazar 1.1s var(--fuera) both; animation-delay: calc(var(--i) * 70ms + 150ms); }
-  .plano .cuarto text { animation: aparecer 0.5s ease-out both; animation-delay: calc(var(--i) * 70ms + 750ms); }
-  .panel-entrar { animation: subir 0.6s var(--fuera) 0.5s both; }
+  .torre-luz { animation: en-luz 1.8s steps(1) infinite; }
+  .andes .brilla { animation: en-titila 4.2s ease-in-out infinite; }
+  .saludo-brazo { animation: en-saluda 1.5s ease-in-out infinite alternate; }
+  .astro-entrar { animation: en-flota 5s ease-in-out infinite alternate; }
+  .entrar[data-estado] .cohete-fuego { opacity: 1; animation: en-fuego 110ms ease-in-out infinite alternate; }
+  .entrar[data-estado] .brillo-motor { opacity: 1; transition: opacity 300ms; }
+  .entrar[data-estado] .humo circle { animation: en-humo 1.5s ease-out infinite; animation-delay: calc(var(--i) * -190ms); }
+  .entrar[data-estado="enciende"] .cohete { animation: en-tiembla 90ms linear infinite alternate; }
+  .entrar[data-estado="despega"] .brazo { transform: rotate(-38deg); }
+  .entrar[data-estado="despega"] .cohete { animation: en-despega 1.7s cubic-bezier(0.55, 0, 0.9, 0.45) forwards; }
+  .panel-entrar { animation: en-sube 0.6s var(--fuera) both; }
+  .entrar .error { animation: en-no 320ms ease; }
 }
-@keyframes trazar { from { stroke-dashoffset: 1; fill: rgba(158, 197, 255, 0); } }
-@keyframes aparecer { from { opacity: 0; } }
-@keyframes subir { from { opacity: 0; transform: translateY(12px); } }
+@keyframes en-luz { 50% { opacity: 0.2; } }
+@keyframes en-titila { 50% { opacity: 0.15; } }
+@keyframes en-saluda { from { transform: rotate(-7deg); } to { transform: rotate(11deg); } }
+@keyframes en-flota { from { translate: 0 5px; rotate: -3deg; } to { translate: 0 -9px; rotate: 3deg; } }
+@keyframes en-fuego { from { transform: scale(0.9, 0.5); } to { transform: scale(1.04, 0.64); } }
+@keyframes en-tiembla { from { transform: translate(-1.4px, 0); } to { transform: translate(1.4px, -1px); } }
+@keyframes en-humo { 0% { opacity: 0; transform: scale(0.4); } 22% { opacity: 1; } 60% { opacity: 0.8; } 100% { opacity: 0; transform: translate(calc(var(--s) * 60px), -34px) scale(2.1); } }
+@keyframes en-despega { 0% { transform: translateY(0); } 18% { transform: translateY(-10px); } 100% { transform: translateY(-1500px); } }
+@keyframes en-sube { from { opacity: 0; transform: translateY(12px); } }
+@keyframes en-no { 25% { translate: -5px; } 75% { translate: 5px; } }
 
-/* ---- el formulario: vidrio oscuro ---- */
+/* ---- el formulario ---- */
 .lado-form { display: grid; place-items: center; }
 .panel-entrar {
   width: 100%;
-  max-width: 420px;
+  max-width: 430px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: clamp(24px, 3vw, 36px);
-  border-radius: 22px;
-  background: rgba(8, 18, 48, 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: inset 0 0 0 1px var(--borde), 0 40px 80px -40px rgba(0, 0, 0, 0.9);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(20, 37, 92, 0.96), rgba(10, 21, 56, 0.97));
+  box-shadow: inset 0 0 0 1px var(--borde), 0 40px 90px -36px rgba(0, 0, 0, 0.95), 0 0 70px -30px rgba(47, 107, 255, 0.7);
 }
-.panel-entrar h1 { font-size: clamp(28px, 2.6vw, 36px); font-weight: 700; font-stretch: 120%; }
+.panel-entrar h1 { font-size: clamp(28px, 2.6vw, 36px); font-weight: 700; font-stretch: 112%; }
 .bajada { margin: 0; color: var(--tenue); font-size: 17px; }
-.acciones { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.acciones { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 
-.btn {
+.entrar .btn {
   min-height: 56px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 0;
-  background: rgba(158, 197, 255, 0.08);
+  background: #1b2b62;
   box-shadow: inset 0 0 0 1px rgba(158, 197, 255, 0.35);
-  color: var(--nieve);
+  color: #fff;
   font-weight: 700;
   font-size: 16.5px;
   display: inline-flex;
@@ -100,34 +110,37 @@ body:has(.entrar) { background: #050b1f; }
   justify-content: center;
   gap: 10px;
   cursor: pointer;
-  transition: transform 160ms var(--fuera), background-color 200ms ease, box-shadow 200ms ease;
+  transition: transform 160ms var(--fuera), background-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
 }
-.btn:active:not(:disabled) { transform: scale(0.97); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.principal { background: var(--nieve); color: #071233; box-shadow: none; }
+.entrar .btn:active:not(:disabled) { transform: scale(0.97); }
+.entrar .btn:disabled { opacity: 0.6; cursor: progress; }
+.entrar .btn.principal { background: #2a63f0; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 16px 34px -14px rgba(47, 107, 255, 0.95); }
+.entrar .btn:focus-visible, .entrar .enlace:focus-visible, .marca:focus-visible { outline: 3px solid var(--hielo); outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover:not(:disabled) { background: rgba(158, 197, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(158, 197, 255, 0.7); }
-  .btn.principal:hover:not(:disabled) { background: #fff; box-shadow: none; }
+  .entrar .btn:hover:not(:disabled) { background: #26398a; }
+  .entrar .btn.principal:hover:not(:disabled) { background: #4a80ff; }
 }
 
-.campo { display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; font-weight: 500; color: var(--tenue); }
+.campo { display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; font-weight: 600; color: var(--tenue); }
 .campo input {
   min-height: 52px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 0 14px;
   font-size: 17px;
   color: var(--nieve);
-  background: rgba(5, 11, 31, 0.7);
-  box-shadow: inset 0 0 0 1px rgba(158, 197, 255, 0.3);
+  background: #0a1538;
+  box-shadow: inset 0 0 0 1px rgba(158, 197, 255, 0.34);
   transition: box-shadow 200ms ease;
 }
-.campo input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--hielo), 0 0 0 4px rgba(158, 197, 255, 0.15); }
+.campo input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--hielo), 0 0 0 4px rgba(158, 197, 255, 0.18); }
+.campo input:-webkit-autofill { -webkit-text-fill-color: #eaf2ff; -webkit-box-shadow: inset 0 0 0 1px rgba(158, 197, 255, 0.34), inset 0 0 0 99px #0a1538; caret-color: #eaf2ff; }
 
 .enlaces { display: flex; justify-content: space-between; }
 .enlace {
   background: none;
   border: 0;
+  min-height: 40px;
   padding: 8px 2px;
   color: var(--hielo);
   font-weight: 600;
@@ -136,29 +149,30 @@ body:has(.entrar) { background: #050b1f; }
   text-underline-offset: 3px;
 }
 
-.aviso {
-  margin: 0;
-  background: rgba(244, 228, 0, 0.08);
-  border-left: 3px solid var(--amarillo);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 15px;
-  color: var(--nieve);
-}
-.error { margin: 0; color: #ff8a8a; font-weight: 700; }
-.ok { margin: 0; background: rgba(0, 122, 61, 0.18); border-left: 3px solid #2fbf71; border-radius: 10px; padding: 10px 14px; }
-.pie { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid var(--borde); color: var(--tenue); font-size: 15px; }
+.entrar .aviso { margin: 0; background: rgba(244, 228, 0, 0.1); border-radius: 12px; padding: 10px 14px; font-size: 15px; color: var(--nieve); }
+.entrar .error { margin: 0; padding: 11px 14px; border-radius: 12px; background: rgba(224, 17, 95, 0.22); color: #ffb3cb; font-weight: 600; font-size: 15px; }
+.ok { margin: 0; background: rgba(30, 200, 140, 0.16); color: #a8f3d0; border-radius: 12px; padding: 11px 14px; }
+.pie { margin: 6px 0 0; padding-top: 14px; border-top: 1px solid var(--borde); color: var(--tenue); font-size: 15px; }
 
 @media (max-width: 860px) {
-  .entrar { grid-template-columns: minmax(0, 1fr); align-items: start; padding-bottom: 40px; }
-  .plano { max-height: 30dvh; }
+  .entrar { --andes: 190px; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; padding: 18px 18px 40px; }
+  .lado-escena { gap: 0; }
   .lema { display: none; }
+  .escena { flex: none; margin: -14px 0 -22px; }
+  .escena-svg { height: clamp(200px, 33dvh, 340px); }
+  .carga { left: calc(50% + min(10.5dvh, 108px)); bottom: 6%; }
+  .carga svg { width: 34px; margin-right: -6px; }
+  .carga svg:nth-child(2) { width: 42px; }
+  .carga svg:nth-child(3) { width: 28px; }
+  .astro-entrar { right: calc(50% + min(13.5dvh, 140px)); bottom: 8%; width: clamp(52px, 7.5dvh, 82px); }
+  .lado-form { position: relative; z-index: 1; }
 }
-/* Celular acostado: plano y formulario lado a lado */
+/* Celular acostado: la escena y el formulario lado a lado */
 @media (orientation: landscape) and (max-height: 520px) {
-  .entrar { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); align-items: center; gap: 24px; padding: 20px 24px; }
-  .plano { max-height: 52dvh; }
-  .lema { display: none; }
+  .entrar { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); align-items: center; gap: 24px; padding: 16px 24px; }
+  .escena { margin: 0; }
+  .escena-svg { height: 70dvh; }
+  .carga, .astro-entrar, .lema { display: none; }
   .panel-entrar { padding: 20px; gap: 10px; }
-  .btn { min-height: 48px; }
+  .entrar .btn { min-height: 48px; }
 }

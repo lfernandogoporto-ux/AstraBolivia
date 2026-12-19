@@ -4,11 +4,13 @@
 import { useMemo, useState } from "react";
 import { useDatos, type Api, type EstadoStock } from "@/lib/datos";
 import type { Producto, TipoBien } from "@/lib/tipos";
-import { plano, plural } from "@/lib/util";
+import { plural, unidades } from "@/lib/util";
 import { CajaIso, Icono, IconoProducto } from "./iconos";
 import { Chips, Vacio } from "./ui";
 import { useOperar } from "./Operar";
 import { useCarrito } from "./Carrito";
+import { buscar, camposProducto } from "@/lib/buscar";
+import { Parecido } from "./Elegir";
 
 export interface ItemVitrina {
   p: Producto;
@@ -21,13 +23,6 @@ export interface ItemVitrina {
 type Orden = "nombre" | "mas" | "menos" | "faltan";
 const ORDEN: Record<Orden, string> = { nombre: "Nombre (A–Z)", mas: "Más cantidad", menos: "Menos cantidad", faltan: "Lo que falta primero" };
 const PESO: Record<EstadoStock, number> = { agotado: 0, bajo: 1, ok: 2 };
-
-/** "1 unidad", "4 unidades", "3 pares". */
-const unidades = (n: number, u: string | null) => {
-  const t = (u || "unidad").trim();
-  if (n === 1 || /s$/i.test(t) || t.includes(".")) return t;
-  return /[aeiouáéó]$/i.test(t) ? t + "s" : t + "es";
-};
 
 /** Texto corto del lugar: "D-R1 · nivel 2" o "D-R1 · Caja azul". */
 function corto(api: Api, mueble: string, nivel: number, caja: string | null) {
@@ -86,20 +81,13 @@ export function VitrinaCuarto({ letra, nombre, onUbicar, onCaja, onAbrir }: {
     return api.cajas.filter((c) => ids.has(c.mueble_id));
   }, [api, letra]);
 
-  const lista = useMemo(() => {
-    const t = plano(q.trim()).split(/\s+/).filter(Boolean);
-    const r = todos.filter((it) => {
-      if (mueble && !it.lugares.some((l) => l.mueble === mueble)) return false;
-      if (estado && it.est !== estado) return false;
-      if (tipo && it.p.tipo_bien !== tipo) return false;
-      if (!t.length) return true;
-      const j = plano(`${it.p.nombre} ${it.p.codigo} ${it.p.especificacion ?? ""} ${it.lugares.map((l) => l.corto).join(" ")}`);
-      return t.every((x) => j.includes(x));
-    });
-    return ordenar(r, orden);
-  }, [todos, q, mueble, estado, tipo, orden]);
+  const { lista, parecido } = useMemo(() => {
+    const pasan = todos.filter((it) => (!mueble || it.lugares.some((l) => l.mueble === mueble)) && (!estado || it.est === estado) && (!tipo || it.p.tipo_bien === tipo));
+    const r = buscar(pasan, q, (it) => [...camposProducto(api, it.p).slice(0, 3), it.lugares.map((l) => l.corto).join(" ")]);
+    return { lista: q.trim() && orden === "nombre" ? r.lista : ordenar(r.lista, orden), parecido: r.parecido };
+  }, [api, todos, q, mueble, estado, tipo, orden]);
 
-  const unidades = todos.reduce((n, it) => n + it.aqui, 0);
+  const cuantas = todos.reduce((n, it) => n + it.aqui, 0);
   const faltan = todos.filter((it) => it.est !== "ok").length;
   const hayFiltro = !!(q || mueble || estado || tipo);
 
@@ -114,7 +102,7 @@ export function VitrinaCuarto({ letra, nombre, onUbicar, onCaja, onAbrir }: {
         </div>
         <div className="vit-resumen" role="list">
           <span role="listitem"><b className="cifra">{todos.length}</b>{todos.length === 1 ? "producto" : "productos"}</span>
-          <span role="listitem"><b className="cifra">{unidades}</b>unidades</span>
+          <span role="listitem"><b className="cifra">{cuantas}</b>{unidades(cuantas, null)}</span>
           {cajas.length > 0 && <span role="listitem"><b className="cifra">{cajas.length}</b>{cajas.length === 1 ? "caja" : "cajas"}</span>}
           <span role="listitem" className={faltan ? "falta" : ""}><b className="cifra">{faltan}</b>{faltan === 1 ? "por reponer" : "por reponer"}</span>
         </div>
@@ -128,7 +116,7 @@ export function VitrinaCuarto({ letra, nombre, onUbicar, onCaja, onAbrir }: {
             return (
               <button key={c.id} type="button" role="listitem" className={`vit-caja${c.fuera_desde ? " fuera" : ""}`} onClick={() => onCaja(c.mueble_id, c.id)}>
                 <CajaIso color={c.color} tam={46} tipo={c.tipo} fuera={!!c.fuera_desde} />
-                <span><b>{c.nombre}</b><small>{c.fuera_desde ? `La tiene ${c.fuera_con ?? "alguien"}` : `${m?.codigo ?? ""} · ${plural(n, "cosa", "cosas")}`}</small></span>
+                <span><b>{c.nombre}</b><small>{c.fuera_desde ? `La tiene ${c.fuera_con ?? "alguien"}` : `${m?.codigo ?? ""} · ${n ? plural(n, "cosa", "cosas") : "vacía"}`}</small></span>
               </button>
             );
           })}
@@ -153,6 +141,7 @@ export function VitrinaCuarto({ letra, nombre, onUbicar, onCaja, onAbrir }: {
           { v: "consumible", l: "Se gasta" }, { v: "reutilizable", l: "Se reutiliza" }, { v: "activo", l: "Equipos" }]} />
       </div>
 
+      <Parecido q={q} hay={parecido} />
       {lista.length === 0
         ? <Vacio icono="buscar" titulo={hayFiltro ? "Nada con ese filtro" : "Este cuarto aún no tiene productos"} texto={hayFiltro ? "Quita algún filtro o busca otra cosa." : "Toca un mueble en el 3D para guardar algo."}>
           {hayFiltro && <button className="btn sec chico" onClick={() => { setQ(""); setMueble(""); setEstado(""); setTipo(""); }}>Quitar filtros</button>}
@@ -202,8 +191,8 @@ export function RejillaProductos({ items, enCuarto, onAbrir, onUbicar }: { items
               {lugares.length > 0 && (
                 <div className="vit-lugares">
                   {lugares.slice(0, 2).map((l) => onUbicar
-                    ? <button key={l.corto} type="button" className="vit-lugar" onClick={() => onUbicar(l.mueble)} aria-label={`Ver ${l.corto} en el 3D`}><Icono n="pin" s={13} />{l.corto}</button>
-                    : <span key={l.corto} className="vit-lugar"><Icono n="pin" s={13} />{l.corto}</span>)}
+                    ? <button key={l.corto} type="button" className="vit-lugar" onClick={() => onUbicar(l.mueble)} aria-label={`Ver ${l.corto} en el 3D`}><Icono n="pin" s={13} /><span>{l.corto}</span></button>
+                    : <span key={l.corto} className="vit-lugar"><Icono n="pin" s={13} /><span>{l.corto}</span></span>)}
                   {lugares.length > 2 && <span className="vit-lugar mas">+{lugares.length - 2}</span>}
                 </div>
               )}

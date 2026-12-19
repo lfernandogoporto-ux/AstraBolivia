@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useDatos } from "@/lib/datos";
 import { actualizar, guardarCosto, insertar, subirFoto } from "@/lib/acciones";
 import type { Producto, TipoBien } from "@/lib/tipos";
-import { Campo, Chips, Hoja, useAviso } from "./ui";
+import { Campo, Chips, Hoja, useAviso, Numero } from "./ui";
 import { IconoProducto, Icono } from "./iconos";
+import { Elegir } from "./Elegir";
 
 export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCerrar: () => void }) {
   const { api, recargar } = useDatos();
@@ -54,10 +55,9 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
     poner("foto_url", r.datos ?? "");
   };
 
-  const cats = [...new Set(api.subcategorias.map((s) => s.categoria))];
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={producto ? "Editar ficha" : "Producto nuevo"} sub={producto?.codigo}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={f.nombre.trim().length < 2 || guardando} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={f.nombre.trim().length < 2 || guardando || subiendo} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
       <div className="fila">
         <IconoProducto p={{ nombre: f.nombre, subcategoria: f.subcategoria, foto_url: f.foto_url || null }} tam={72} />
         <label className="btn sec chico"><Icono n="camara" s={16} />{subiendo ? "Subiendo…" : f.foto_url ? "Cambiar foto" : "Poner foto"}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void subir(e.target.files?.[0])} /></label>
@@ -66,18 +66,17 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
       <Campo etiqueta="Nombre"><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!producto} /></Campo>
       <Campo etiqueta="Descripción (medidas, color, marca)"><input type="text" value={f.especificacion} onChange={(e) => poner("especificacion", e.target.value)} /></Campo>
       <Campo etiqueta="Categoría">
-        <select value={f.subcategoria} onChange={(e) => poner("subcategoria", e.target.value)} disabled={!!producto}>
-          {cats.map((c) => <optgroup key={c} label={c}>{api.subcategorias.filter((s) => s.categoria === c).map((s) => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}</optgroup>)}
-        </select>
+        {producto ? <p style={{ margin: 0, fontWeight: 600 }}>{api.subcategorias.find((s) => s.codigo === f.subcategoria)?.nombre ?? f.subcategoria}</p>
+          : <Elegir etiqueta="Categoría" vacia="Elige una categoría…" valor={f.subcategoria} onCambio={(v) => poner("subcategoria", v)} opciones={api.subcategorias.slice().sort((a, b) => a.categoria.localeCompare(b.categoria, "es") || a.nombre.localeCompare(b.nombre, "es")).map((s) => ({ v: s.codigo, l: s.nombre, s: s.categoria }))} />}
       </Campo>
       <Campo etiqueta="Qué tipo de cosa es" ayuda="Se gasta: se acaba (hojas, pegamento). Se reutiliza: vuelve (tijeras). Equipo con código: cada unidad tiene su número (osciloscopio, torno).">
         <Chips etiqueta="Tipo" valor={f.tipo_bien} onCambio={(v) => poner("tipo_bien", v)} opciones={[{ v: "consumible", l: "Se gasta" }, { v: "reutilizable", l: "Se reutiliza" }, { v: "activo", l: "Equipo con código" }]} />
       </Campo>
       <div className="dos">
         <Campo etiqueta="Unidad"><input type="text" value={f.unidad} onChange={(e) => poner("unidad", e.target.value)} placeholder="unidad, caja, rollo…" /></Campo>
-        <Campo etiqueta="Mínimo antes de avisar"><input type="number" min={0} value={f.stock_minimo} onChange={(e) => poner("stock_minimo", Math.max(0, Number(e.target.value)))} /></Campo>
+        <Campo etiqueta="Mínimo antes de avisar"><Numero entero valor={f.stock_minimo} onCambio={(v) => poner("stock_minimo", v)} /></Campo>
       </div>
-      <Campo etiqueta="Cuánto se compra cada vez (opcional)"><input type="number" min={0} value={f.cantidad_reposicion} onChange={(e) => poner("cantidad_reposicion", Math.max(0, Number(e.target.value)))} /></Campo>
+      <Campo etiqueta="Cuánto se compra cada vez (opcional)"><Numero entero valor={f.cantidad_reposicion} onCambio={(v) => poner("cantidad_reposicion", v)} /></Campo>
       {verCosto && <Campo etiqueta="Costo de cada uno (Bs)" ayuda="Lo que cuesta comprar una unidad. Al reponer se actualiza solo con el precio nuevo."><input type="text" inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="Ej.: 12,50" /></Campo>}
       <Campo etiqueta="Área"><Chips etiqueta="Área" valor={f.rama} onCambio={(v) => poner("rama", f.rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} /></Campo>
       {producto && <label className="interruptor"><input type="checkbox" checked={!f.activo} onChange={(e) => poner("activo", !e.target.checked)} /><span>Ya no usamos este producto (se oculta, la historia queda)</span></label>}

@@ -21,7 +21,7 @@ const ENLACES: Enlace[] = [
   { href: "/inicio", texto: "Panel", icono: "panel" },
   { href: "/plano", texto: "Plano", icono: "plano" },
   { href: "/inventario", texto: "Inventario", icono: "inventario" },
-  { href: "/prestamos", texto: "Préstamos", icono: "prestamos" },
+  { href: "/prestamos", texto: "Préstamos", icono: "prestamos", roles: ["admin", "directivo", "staff", "mentor"] },
   { href: "/reservas", texto: "Reservas", icono: "calendario" },
   { href: "/reponer", texto: "Reponer", icono: "reponer", roles: ["admin", "directivo", "staff"] },
   { href: "/kits", texto: "Kits", icono: "kits" },
@@ -67,7 +67,7 @@ function Casco({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!enLinea || !cola) return;
     void vaciarCola().then((r) => {
-      if (r.enviados) aviso(`Se enviaron ${r.enviados} movimientos que estaban esperando internet.`);
+      if (r.enviados) aviso(r.enviados === 1 ? "Se envió 1 movimiento que esperaba internet." : `Se enviaron ${r.enviados} movimientos que esperaban internet.`);
       r.rechazados.forEach((t) => aviso(`No se pudo registrar: ${t}`, { tono: "error" }));
     });
   }, [enLinea, cola, aviso]);

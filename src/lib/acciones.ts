@@ -13,6 +13,8 @@ export function explicar(mensaje: string): string {
   if (/duplicate key|unique/i.test(mensaje)) return "Ya existe algo con ese código.";
   if (/violates foreign key/i.test(mensaje)) return "Eso está en uso en otro lugar y no se puede quitar.";
   if (/Failed to fetch|NetworkError|network/i.test(mensaje)) return "Sin conexión.";
+  if (/jwt|token|not authenticated/i.test(mensaje)) return "Tu sesión venció. Vuelve a entrar.";
+  if (/invalid input|value too long|violates check|out of range|violates not-null/i.test(mensaje)) return "Hay un dato que no es válido. Revísalo y prueba de nuevo.";
   return mensaje.replace(/^.*?:\s*(?=[A-ZÁÉÍÓÚ])/, "");
 }
 
