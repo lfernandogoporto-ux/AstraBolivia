@@ -5,44 +5,92 @@ import { useSearchParams } from "next/navigation";
 import { useDatos } from "@/lib/datos";
 import { Chips, Qr, Vacio } from "./ui";
 import { Icono } from "./iconos";
+import { HOJA, pdfEtiquetas, type TamEtiqueta } from "@/lib/pdf";
+import { hoyISO } from "@/lib/util";
 
 type Clase = "cajas" | "muebles" | "equipos" | "productos";
+type Vista = "todo" | Clase;
+const CLASES: Clase[] = ["cajas", "muebles", "equipos", "productos"];
+const NOMBRE: Record<Clase, [string, string]> = { cajas: ["caja", "Cajas"], muebles: ["mueble", "Muebles"], equipos: ["equipo", "Equipos"], productos: ["producto", "Productos"] };
+type Fila = { clave: string; clase: Clase; id: string; titulo: string; sub: string; lugar: string };
+const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function Etiquetas() {
   const { api } = useDatos();
   const sp = useSearchParams();
-  const [clase, setClase] = useState<Clase>(sp.get("p") ? "productos" : "cajas");
-  const [sel, setSel] = useState<Set<string>>(() => new Set(sp.get("p") ? [sp.get("p")!] : []));
+  const pedido = sp.get("p");
+  const [vista, setVista] = useState<Vista>(pedido ? "productos" : "todo");
+  const [sel, setSel] = useState<Set<string>>(() => new Set(pedido ? [`productos:${pedido}`] : []));
+  const [q, setQ] = useState("");
   const origen = useSyncExternalStore(() => () => {}, () => window.location.origin, () => "");
+  const [tam, setTam] = useState<TamEtiqueta>("chica");
+  const [armando, setArmando] = useState(false);
+  const [error, setError] = useState("");
 
-  const filas = useMemo(() => {
-    if (clase === "cajas") return api.cajas.map((c) => ({ id: c.codigo, titulo: c.nombre, sub: `${c.codigo} · ${api.lugarTexto(c.mueble_id, c.lado, c.nivel, c.posicion)}` }));
-    if (clase === "muebles") return api.muebles.filter((m) => !["silla", "tv", "pizarra"].includes(m.tipo)).map((m) => ({ id: m.codigo ?? m.id, titulo: `${m.codigo}${m.nombre ? ` · ${m.nombre}` : ""}`, sub: api.ambiente.get(m.ambiente)?.nombre ?? "" }));
-    if (clase === "equipos") return api.activos.map((a) => ({ id: a.codigo, titulo: api.producto.get(a.producto)?.nombre ?? a.codigo, sub: a.codigo }));
-    return api.productos.filter((p) => p.activo).map((p) => ({ id: p.codigo, titulo: p.nombre, sub: p.codigo }));
-  }, [api, clase]);
+  // Todo lo que se puede etiquetar, en un solo listado: lo marcado no se pierde al cambiar de grupo.
+  const todas = useMemo<Fila[]>(() => {
+    const f = (clase: Clase, id: string, titulo: string, sub: string, lugar: string): Fila => ({ clave: `${clase}:${id}`, clase, id, titulo, sub, lugar });
+    return [
+      ...api.cajas.map((c) => { const lugar = api.lugarTexto(c.mueble_id, c.lado, c.nivel, c.posicion); return f("cajas", c.codigo, c.nombre, `${c.codigo} · ${lugar}`, lugar); }),
+      ...api.muebles.filter((m) => !["silla", "tv", "pizarra"].includes(m.tipo)).map((m) => { const amb = api.ambiente.get(m.ambiente)?.nombre ?? ""; return f("muebles", m.codigo ?? m.id, m.nombre || m.codigo || "", `${m.codigo ?? ""} · ${amb}`, amb); }),
+      ...api.activos.map((a) => f("equipos", a.codigo, api.producto.get(a.producto)?.nombre ?? a.codigo, a.codigo, `Modelo ${a.producto}`)),
+      ...api.productos.filter((p) => p.activo).map((p) => f("productos", p.codigo, p.nombre, p.codigo, p.especificacion ?? "")),
+    ];
+  }, [api]);
 
-  const tog = (id: string) => setSel((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
-  const marcadas = filas.filter((f) => sel.has(f.id));
+  const busca = sinTildes(q.trim());
+  const visibles = todas.filter((x) => (vista === "todo" || x.clase === vista) && (!busca || sinTildes(`${x.titulo} ${x.sub}`).includes(busca)));
+  const marcadas = todas.filter((x) => sel.has(x.clave));
+  const cuenta = (c: Clase) => marcadas.filter((x) => x.clase === c).length;
+  const visiblesMarcadas = visibles.filter((x) => sel.has(x.clave)).length;
+  const hojas = Math.ceil(marcadas.length / (HOJA[tam].cols * HOJA[tam].filas));
+  const resumen = CLASES.filter((c) => cuenta(c)).map((c) => { const n = cuenta(c); return `${n} ${n === 1 ? NOMBRE[c][0] : NOMBRE[c][1].toLowerCase()}`; }).join(", ");
+
+  const tog = (k: string) => setSel((s) => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x; });
+  const marcarVisibles = () => setSel((s) => { const x = new Set(s); const todos = visibles.every((v) => x.has(v.clave)); visibles.forEach((v) => (todos ? x.delete(v.clave) : x.add(v.clave))); return x; });
+  const urlDe = (id: string) => `${origen}/q/${encodeURIComponent(id)}`;
+  const bajarPdf = async () => {
+    setArmando(true); setError("");
+    try {
+      const grupos = CLASES.filter((c) => cuenta(c));
+      const nombre = grupos.length === 1 ? grupos[0]! : "todo";
+      await pdfEtiquetas(marcadas.map((f) => ({ codigo: f.id, titulo: f.titulo, lugar: f.lugar, url: urlDe(f.id) })), tam, `etiquetas-astra-${nombre}-${hoyISO()}.pdf`, `Etiquetas ASTRA · ${resumen}`);
+    } catch { setError("No se pudo armar el PDF. Prueba de nuevo."); }
+    setArmando(false);
+  };
+  const grupos = CLASES.map((c) => ({ c, filas: visibles.filter((x) => x.clase === c) })).filter((g) => g.filas.length);
 
   if (!api.puede("admin", "directivo", "staff")) return <div className="pagina"><Vacio icono="candado" titulo="Esta pantalla es del staff" /></div>;
   return (
     <div className="pagina">
       <div className="barra-filtros no-imprimir">
-        <Chips etiqueta="Qué etiquetar" valor={clase} onCambio={(v) => { setClase(v); setSel(new Set()); }} opciones={[{ v: "cajas", l: "Cajas" }, { v: "muebles", l: "Muebles" }, { v: "equipos", l: "Equipos" }, { v: "productos", l: "Productos" }]} />
+        <Chips etiqueta="Tamaño" valor={tam} onCambio={setTam} opciones={[{ v: "chica", l: `Chicas · ${HOJA.chica.texto}` }, { v: "grande", l: `Grandes · ${HOJA.grande.texto}` }]} />
+        <Chips etiqueta="Qué mostrar" valor={vista} onCambio={setVista} opciones={[{ v: "todo" as Vista, l: "Todo", n: marcadas.length || undefined }, ...CLASES.map((c) => ({ v: c as Vista, l: NOMBRE[c][1], n: cuenta(c) || undefined }))]} />
+        <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o código" aria-label="Buscar qué etiquetar" /></div>
         <div className="fila junto">
-          <button className="btn sec" onClick={() => setSel(new Set(filas.map((f) => f.id)))}>Marcar todo</button>
-          <button className="btn sec" onClick={() => setSel(new Set())}>Quitar</button>
-          <button className="btn" disabled={!marcadas.length} onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir {marcadas.length || ""}</button>
+          <button className="btn sec" disabled={!visibles.length} onClick={marcarVisibles}>{visibles.length && visiblesMarcadas === visibles.length ? "Desmarcar estos" : `Marcar ${vista === "todo" && !busca ? "todo" : "estos"} (${visibles.length})`}</button>
+          <button className="btn sec" disabled={!marcadas.length} onClick={() => setSel(new Set())}>Quitar todo</button>
+          <button className="btn sec" disabled={!marcadas.length} onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir</button>
+          <button className="btn" disabled={!marcadas.length || armando} onClick={bajarPdf}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : `Descargar PDF${marcadas.length ? ` (${marcadas.length})` : ""}`}</button>
         </div>
       </div>
+      {error && <p role="alert" className="sub no-imprimir" style={{ color: "#b00c4a", margin: "0 0 12px" }}>{error}</p>}
+      {marcadas.length > 0 && <p className="etq-resumen no-imprimir" aria-live="polite"><b>{marcadas.length} etiquetas</b> · {resumen} · {hojas === 1 ? "1 hoja" : `${hojas} hojas`}</p>}
       <div className="etq-capa">
-        <section className="tarjeta no-imprimir etq-lista"><div className="lista">
-          {filas.map((f) => <label key={f.id} className="fila-item" style={{ gridTemplateColumns: "auto 1fr" }}><input type="checkbox" checked={sel.has(f.id)} onChange={() => tog(f.id)} style={{ width: 20, height: 20, accentColor: "var(--orbita)" }} /><div><span className="t">{f.titulo}</span><span className="s">{f.sub}</span></div></label>)}
-        </div></section>
-        <section className="etq-hoja" aria-label="Vista de las etiquetas">
+        <section className="tarjeta no-imprimir etq-lista">
+          {grupos.length === 0 && <p className="sub" style={{ padding: 16 }}>No hay nada con «{q}».</p>}
+          {grupos.map((g) => (
+            <div key={g.c} className="etq-grupo">
+              {grupos.length > 1 && <h3>{NOMBRE[g.c][1]} <small>{g.filas.length}</small></h3>}
+              <div className="lista">
+                {g.filas.map((f) => <label key={f.clave} className="fila-item" style={{ gridTemplateColumns: "auto 1fr" }}><input type="checkbox" checked={sel.has(f.clave)} onChange={() => tog(f.clave)} style={{ width: 20, height: 20, accentColor: "var(--orbita)" }} /><div><span className="t">{f.titulo}</span><span className="s">{f.sub}</span></div></label>)}
+              </div>
+            </div>
+          ))}
+        </section>
+        <section className={`etq-hoja${tam === "grande" ? " grande" : ""}`} aria-label="Vista de las etiquetas">
           {marcadas.length === 0 ? <p className="sub no-imprimir" style={{ padding: 24 }}>Marca lo que quieres etiquetar. Cada etiqueta lleva un QR: al escanearlo con el celular se abre la ficha de esa cosa.</p> : marcadas.map((f) => (
-            <div key={f.id} className="etq"><Qr texto={`${origen}/q/${encodeURIComponent(f.id)}`} tam={92} /><div><b>{f.id}</b><span>{f.titulo}</span><small>ASTRA Bolivia</small></div></div>
+            <div key={f.clave} className="etq"><Qr texto={urlDe(f.id)} tam={tam === "grande" ? 120 : 92} /><div><small className="etq-marca">ASTRA Bolivia</small><b>{f.id}</b><span>{f.titulo}</span>{f.lugar && <small>{f.lugar}</small>}</div></div>
           ))}
         </section>
       </div>

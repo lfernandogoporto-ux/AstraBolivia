@@ -537,6 +537,11 @@
 /* ---------- etiquetas ---------- */
 .etq-capa { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 20px; align-items: start; }
 .etq-lista { max-height: 70dvh; overflow-y: auto; padding: 8px; }
+.etq-grupo + .etq-grupo { margin-top: 10px; }
+.etq-grupo h3 { display: flex; align-items: baseline; gap: 8px; margin: 6px 8px 6px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+.etq-grupo h3 small { font-size: 12px; letter-spacing: 0; color: var(--orbita); }
+.etq-resumen { margin: 0 0 14px; color: var(--suave); }
+.etq-resumen b { color: var(--tinta); }
 .etq-hoja { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-content: start; }
 .etq { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1.5px solid var(--tinta); border-radius: 10px; background: #fff; break-inside: avoid; }
 .etq .qr { border: 0; padding: 0; flex: none; }
@@ -544,8 +549,12 @@
 .etq b { font: 700 18px var(--font-saira); }
 .etq span { font-size: 13px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .etq small { color: var(--suave); font-size: 11px; }
+.etq small.etq-marca { color: var(--orbita); font-weight: 700; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.etq-hoja.grande { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.etq-hoja.grande .etq b { font-size: 22px; }
+.etq-hoja.grande .etq span { font-size: 15px; }
 @media (max-width: 900px) { .etq-capa { grid-template-columns: 1fr; } }
-@media print { .etq-capa { display: block; } .etq-hoja { grid-template-columns: repeat(3, 1fr); gap: 6px; } .etq { border-radius: 4px; } }
+@media print { .etq-capa { display: block; } .etq-hoja { grid-template-columns: repeat(3, 1fr); gap: 6px; } .etq-hoja.grande { grid-template-columns: repeat(2, 1fr); } .etq { border-radius: 4px; } }
 
 /* ---------- kits ---------- */
 .rejilla-kits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
