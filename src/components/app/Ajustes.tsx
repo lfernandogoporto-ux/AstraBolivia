@@ -140,7 +140,8 @@ function Copias() {
   const nom = (id: string) => api.persona.get(id)?.nombre ?? "";
   return (
     <section className="tarjeta">
-      <header><h2>Copias de seguridad</h2><small>Para Excel</small></header>
+      <header><h2>Copias de seguridad</h2><small>archivos para guardar</small></header>
+      <p className="sub" style={{ marginTop: 0 }}>Guarda una copia de los datos en tu compu o en Drive. No es para leer: sirve para recuperar todo si algún día hace falta.</p>
       <div className="fila">
         <button className="btn sec" onClick={() => exp("productos", [["Código", "Nombre", "Especificación", "Subcategoría", "Tipo", "Unidad", "Mínimo", "Hay", "Afuera"], ...api.productos.map((p) => [p.codigo, p.nombre, p.especificacion, p.subcategoria, p.tipo_bien, p.unidad, p.stock_minimo, api.enCasa(p), api.fuera(p)])])}><Icono n="descargar" s={18} />Productos</button>
         <button className="btn sec" onClick={() => exp("stock", [["Producto", "Código", "Lugar", "Cantidad", "Último conteo"], ...api.stock.map((s) => [api.producto.get(s.producto)?.nombre, s.producto, api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id), s.cantidad, s.verificado_en?.slice(0, 10)])])}><Icono n="descargar" s={18} />Dónde está todo</button>

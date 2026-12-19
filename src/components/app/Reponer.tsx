@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
-import { bs, csv, descargar, hoyISO, fechaLarga, plural } from "@/lib/util";
+import { bs, hoyISO, fechaDocumento, fechaLarga, plural } from "@/lib/util";
+import { pdfCompras } from "@/lib/pdf";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
 import { Cantidad, Insignia, Vacio, useAviso } from "./ui";
@@ -20,6 +21,7 @@ export function Reponer() {
   }).sort((a, b) => Number(api.estado(a.p) !== "agotado") - Number(api.estado(b.p) !== "agotado") || a.p.nombre.localeCompare(b.p.nombre, "es")), [api]);
   const [cant, setCant] = useState<Record<string, number>>({});
   const [fuera, setFuera] = useState<Set<string>>(new Set());
+  const [armando, setArmando] = useState(false);
   const n = (c: string, sug: number) => cant[c] ?? sug;
   const elegidos = items.filter((i) => !fuera.has(i.p.codigo));
   const total = elegidos.reduce((s, i) => s + (Number(costos.get(i.p.codigo)) || 0) * n(i.p.codigo, i.sugerida), 0);
@@ -27,7 +29,18 @@ export function Reponer() {
   const texto = () => [`*Lista de compras · ASTRA Bolivia*`, fechaLarga(hoyISO()), "", ...elegidos.map((i) => `• ${n(i.p.codigo, i.sugerida)} ${i.p.unidad} — ${i.p.nombre}${i.p.especificacion ? ` (${i.p.especificacion})` : ""}`), ...(verCosto && total ? ["", `Total estimado: ${bs(total)}`] : [])].join("\n");
   const copiar = async () => { await navigator.clipboard.writeText(texto()); aviso("Lista copiada. Pégala en WhatsApp."); };
   const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(texto())}`, "_blank", "noopener");
-  const excel = () => descargar(`compras-astra-${hoyISO()}.csv`, csv([["Código", "Producto", "Especificación", "Cantidad", "Unidad", "Hay ahora", "Mínimo", ...(verCosto ? ["Costo unitario", "Subtotal"] : [])], ...elegidos.map((i) => { const q = n(i.p.codigo, i.sugerida), cu = Number(costos.get(i.p.codigo)) || 0; return [i.p.codigo, i.p.nombre, i.p.especificacion, q, i.p.unidad, api.enCasa(i.p), i.p.stock_minimo, ...(verCosto ? [cu || "", cu ? (cu * q).toFixed(2) : ""] : [])]; })]));
+  const bajarPdf = async () => {
+    setArmando(true);
+    try {
+      await pdfCompras({
+        hoy: fechaDocumento(hoyISO()), conPrecios: verCosto, total: bs(total), sinPrecio: elegidos.filter((i) => !costos.get(i.p.codigo)).length,
+        filas: elegidos.map((i) => { const q = n(i.p.codigo, i.sugerida), cu = Number(costos.get(i.p.codigo)) || 0; return {
+          codigo: i.p.codigo, nombre: i.p.nombre, detalle: i.p.especificacion ?? "", cantidad: `${q} ${i.p.unidad}`, hay: api.enCasa(i.p), minimo: i.p.stock_minimo,
+          agotado: api.estado(i.p) === "agotado", precio: cu ? bs(cu) : "-", subtotal: cu ? bs(cu * q) : "-" }; }),
+      }, `compras-astra-${hoyISO()}.pdf`);
+    } catch { aviso("No se pudo armar el PDF. Prueba de nuevo.", { tono: "error" }); }
+    setArmando(false);
+  };
 
   if (!api.puede("admin", "directivo", "staff")) return <div className="pagina"><Vacio icono="candado" titulo="Esta pantalla es del staff" /></div>;
   return (
@@ -36,8 +49,7 @@ export function Reponer() {
         <div><h2 style={{ fontSize: 22 }}>Lista de compras</h2><p className="sub" style={{ margin: 0 }}>{items.length ? `${plural(items.length, "producto está", "productos están")} bajo el mínimo.` : "Nada por reponer."}</p></div>
         <div className="fila junto">
           <button className="btn sec" onClick={() => void copiar()} disabled={!elegidos.length}><Icono n="copiar" s={18} />Copiar</button>
-          <button className="btn sec" onClick={excel} disabled={!elegidos.length}><Icono n="descargar" s={18} />Excel</button>
-          <button className="btn sec no-imprimir" onClick={() => window.print()} disabled={!elegidos.length}><Icono n="imprimir" s={18} />PDF</button>
+          <button className="btn sec" onClick={() => void bajarPdf()} disabled={!elegidos.length || armando}><Icono n="descargar" s={18} />{armando ? "Armando…" : "PDF"}</button>
           <button className="btn" onClick={wa} disabled={!elegidos.length}><Icono n="compartir" s={18} />WhatsApp</button>
         </div>
       </div>
