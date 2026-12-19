@@ -47,7 +47,7 @@ export function Cuarto({ letra }: { letra: string }) {
     <div className="pagina">
       <div className="cuarto-cab">
         <Link href="/plano" className="btn-icono" aria-label="Volver al plano"><Icono n="izq" /></Link>
-        <div style={{ flex: 1 }}><h2 style={{ fontSize: 26 }}><span className="cuarto-ficha chica">{letra}</span> {amb.nombre}</h2>
+        <div className="cuarto-titulo"><h2><span className="cuarto-ficha chica">{letra}</span> {amb.nombre}</h2>
           <div className="fila junto sub">{resp.length ? resp.map((r) => <span key={r.p!.id} className="fila junto" style={{ gap: 6 }}><Avatar nombre={r.p!.nombre} tam={22} />{r.p!.nombre.split(" ")[0]}{r.cargo === "suplente" ? " (suplente)" : ""}</span>) : "Sin responsable"}</div>
         </div>
         <div className="seg-mini" role="group" aria-label="Cómo ver el cuarto"><button type="button" aria-pressed={tres} className={tres ? "on" : ""} onClick={() => setTres(true)}>3D</button><button type="button" aria-pressed={!tres} className={!tres ? "on" : ""} onClick={() => setTres(false)}>Plano</button></div>
