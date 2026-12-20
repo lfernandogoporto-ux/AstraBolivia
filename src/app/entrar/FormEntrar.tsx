@@ -70,53 +70,53 @@ export function FormEntrar() {
   return (
     <div className="panel-entrar" aria-live="polite">
       <h1>Entra al inventario</h1>
-      <p className="bajada">Usa la cuenta con la que te invitaron.</p>
+      <p className="en-bajada">Usa la cuenta con la que te invitaron.</p>
 
       {sinConexion && (
-        <p className="aviso" role="status">
+        <p className="en-aviso" role="status">
           Falta conectar la base de datos de ASTRA. La pantalla ya funciona, pero entrar se activa cuando exista el proyecto en Supabase.
         </p>
       )}
 
       {modo === "correo" && (
-        <form className="acciones" onSubmit={conCorreo}>
-          <label className="campo">
+        <form className="en-acciones" onSubmit={conCorreo}>
+          <label className="en-campo">
             <span>Correo</span>
             <input type="email" autoComplete="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} />
           </label>
-          <label className="campo">
+          <label className="en-campo">
             <span>Contraseña</span>
             <input type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} />
           </label>
-          <button type="submit" className="btn principal" disabled={!lista || cargando || sinConexion}>{cargando ? "Entrando…" : "Entrar"}</button>
-          <div className="enlaces">
-            <button type="button" className="enlace" onClick={() => { setError(""); setModo("olvide"); }}>Olvidé mi contraseña</button>
+          <button type="submit" className="en-btn en-principal" disabled={!lista || cargando || sinConexion}>{cargando ? "Entrando…" : "Entrar"}</button>
+          <div className="en-enlaces">
+            <button type="button" className="en-enlace" onClick={() => { setError(""); setModo("olvide"); }}>Olvidé mi contraseña</button>
           </div>
         </form>
       )}
 
       {modo === "olvide" && (
-        <form className="acciones" onSubmit={mandarLink}>
-          <p className="bajada">Te mandamos un link a tu correo para que crees una contraseña nueva.</p>
-          <label className="campo">
+        <form className="en-acciones" onSubmit={mandarLink}>
+          <p className="en-bajada">Te mandamos un link a tu correo para que crees una contraseña nueva.</p>
+          <label className="en-campo">
             <span>Correo</span>
             <input type="email" autoComplete="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} />
           </label>
-          <button type="submit" className="btn principal" disabled={!lista || cargando || sinConexion}>{cargando ? "Mandando…" : "Mandar link"}</button>
-          <div className="enlaces"><button type="button" className="enlace" onClick={() => { setError(""); setModo("correo"); }}>Volver</button></div>
+          <button type="submit" className="en-btn en-principal" disabled={!lista || cargando || sinConexion}>{cargando ? "Mandando…" : "Mandar link"}</button>
+          <div className="en-enlaces"><button type="button" className="en-enlace" onClick={() => { setError(""); setModo("correo"); }}>Volver</button></div>
         </form>
       )}
 
       {modo === "enviado" && (
-        <div className="acciones">
-          <p className="ok">Listo. Revisa tu correo y toca el link para crear tu contraseña nueva.</p>
-          <button type="button" className="btn" onClick={() => setModo("correo")}>Volver a entrar</button>
+        <div className="en-acciones">
+          <p className="en-ok">Listo. Revisa tu correo y toca el link para crear tu contraseña nueva.</p>
+          <button type="button" className="en-btn" onClick={() => setModo("correo")}>Volver a entrar</button>
         </div>
       )}
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="en-error" role="alert">{error}</p>}
 
-      <p className="pie">¿No tienes cuenta? Pídele una invitación al administrador de ASTRA.</p>
+      <p className="en-pie">¿No tienes cuenta? Pídele una invitación al administrador de ASTRA.</p>
     </div>
   );
 }
