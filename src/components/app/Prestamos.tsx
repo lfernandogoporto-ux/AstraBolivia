@@ -18,7 +18,9 @@ export function Prestamos() {
   const { api } = useDatos();
   const sp = useSearchParams();
   const operar = useOperar();
-  const [vista, setVista] = useState<Vista>(api.atrasados.length ? "atrasados" : "abiertos");
+  // Mientras nadie elija pestaña, se abre en lo atrasado si hay (los datos pueden llegar después de la pantalla).
+  const [elegida, setVista] = useState<Vista | null>(null);
+  const vista = elegida ?? (api.atrasados.length ? "atrasados" : "abiertos");
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [acta, setActa] = useState<PrestamoVista[] | null>(null);
   const [armando, setArmando] = useState(false);

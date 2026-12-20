@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Nueva contraseña | ASTRA Inventario
 
 export default function Pagina() {
   return (
-    <main className="clave">
+    <main className="pag-clave">
       <FondoEspacio fijo="oscuro" sinPlaneta />
       <Andes id="andes-clave" />
       <div className="clave-caja">
