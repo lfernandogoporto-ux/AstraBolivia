@@ -75,7 +75,7 @@ export function FormEntrar() {
       redirectTo: `${location.origin}/auth/callback?siguiente=/cuenta/clave`,
     });
     setCargando(false);
-    if (error) setError(error.status === 429 ? "Ya te mandamos un link hace poco. Espera un minuto y revisa tu correo." : error.status === 0 ? porQueNoEntra(error) : "No se pudo mandar el link. Revisa el correo.");
+    if (error) setError(error.code === "email_address_not_authorized" ? "La recuperación por correo todavía no está activada. Pídele una clave nueva al administrador de ASTRA." : error.status === 429 ? "Ya te mandamos un link hace poco. Espera un minuto y revisa tu correo." : error.status === 0 ? porQueNoEntra(error) : "No se pudo mandar el link. Revisa el correo.");
     else setModo("enviado");
   }
 
@@ -121,7 +121,7 @@ export function FormEntrar() {
 
       {modo === "enviado" && (
         <div className="en-acciones">
-          <p className="en-ok">Listo. Revisa tu correo y toca el link para crear tu contraseña nueva.</p>
+          <p className="en-ok">Listo. Revisa tu correo y toca el link para crear tu contraseña nueva. Si no llega, pídele una clave nueva al administrador.</p>
           <button type="button" className="en-btn" onClick={() => setModo("correo")}>Volver a entrar</button>
         </div>
       )}

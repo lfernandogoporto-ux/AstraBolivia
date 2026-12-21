@@ -2,12 +2,12 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const supa = vi.hoisted(() => ({ sesion: false, creado: 0 }));
+const supa = vi.hoisted(() => ({ sesion: false, creado: 0, temporal: false }));
 
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => {
     supa.creado++;
-    return { auth: { getClaims: async () => ({ data: supa.sesion ? { claims: { sub: "u-1" } } : null }) } };
+    return { auth: { getClaims: async () => ({ data: supa.sesion ? { claims: { sub: "u-1", app_metadata: { clave_temporal: supa.temporal } } } : null }) } };
   },
 }));
 
@@ -20,6 +20,7 @@ describe("proxy: quién pasa a cada página", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://prueba.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_prueba");
     supa.sesion = false;
+    supa.temporal = false;
     supa.creado = 0;
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -58,6 +59,19 @@ describe("proxy: quién pasa a cada página", () => {
 
     // Assert
     expect(respuesta.headers.get("location")).toBeNull();
+  });
+
+  it("con clave temporal manda a crear la propia desde cualquier pantalla", async () => {
+    supa.sesion = supa.temporal = true;
+    for (const ruta of ["/inicio", "/inventario?p=X", "/personas"]) {
+      const a = new URL((await updateSession(pedir(ruta))).headers.get("location")!);
+      expect(a.pathname + a.search).toBe("/cuenta/clave?primera=1");
+    }
+  });
+
+  it.each(["/cuenta/clave?primera=1", "/entrar", "/"])("con clave temporal no da vueltas en %s", async (ruta) => {
+    supa.sesion = supa.temporal = true;
+    expect((await updateSession(pedir(ruta))).headers.get("location")).toBeNull();
   });
 
   it("sin Supabase configurado no intenta conectarse", async () => {

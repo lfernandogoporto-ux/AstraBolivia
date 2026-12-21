@@ -5,7 +5,7 @@ import { useDatos } from "@/lib/datos";
 import { actualizar, borrar, insertar, llamar } from "@/lib/acciones";
 import { createClient } from "@/lib/supabase/client";
 import { ROLES, type Persona, type Rol } from "@/lib/tipos";
-import { crearTablet } from "@/app/(app)/personas/acciones";
+import { crearTablet, darAcceso } from "@/app/(app)/personas/acciones";
 import { Icono } from "./iconos";
 import { Avatar, Campo, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso, useRevisar } from "./ui";
 import { buscar } from "@/lib/buscar";
@@ -76,6 +76,8 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
   const [correo, setCorreo] = useState(""); const [tel, setTel] = useState(""); const [pin, setPin] = useState("");
   const [cuartos, setCuartos] = useState<Record<string, "responsable" | "suplente" | "">>(() => Object.fromEntries(api.cuartos.filter((c) => c.persona_id === persona?.id).map((c) => [c.ambiente, c.cargo])));
   const [guardando, setGuardando] = useState(false);
+  const [acceso, setAcceso] = useState<EstadoAcceso | null>(null);
+  const [seguro, setSeguro] = useState(false); // la clave nueva anula la que ya usa: se pregunta antes
   const poner = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
@@ -90,10 +92,15 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
     correo: correo.trim() ? !correoBien && "Revisa el correo: le falta la @ o el final, como .com." : !persona && "Escribe su correo: con él entra al inventario.",
     pin: pin !== "" && pin.length !== 4 && "El PIN tiene que ser de 4 números.",
   });
-  const guardar = async () => {
+  const guardar = async (conAcceso = !persona) => {
     // solo administradores y directivos autorizan: si cambia de rol, se apaga
     const puede_autorizar = (f.rol === "admin" || f.rol === "directivo") && f.puede_autorizar;
     setGuardando(true);
+    const suCorreo = correo.trim().toLowerCase();
+    if (suCorreo) {
+      const { data: otro } = await createClient().from("personas_contacto").select("persona_id").eq("correo", suCorreo).maybeSingle();
+      if (otro && otro.persona_id !== persona?.id) { setGuardando(false); return aviso(`Ese correo ya es de ${api.persona.get(otro.persona_id)?.nombre ?? "otra persona"}. Usa otro.`, { tono: "error" }); }
+    }
     let id = persona?.id;
     if (persona) { const r = await actualizar("personas", { ...f, puede_autorizar, nombre: f.nombre.trim(), rama: f.rama || null }, { id: persona.id }); if (!r.ok) { setGuardando(false); return aviso(r.error, { tono: "error" }); } }
     else {
@@ -104,7 +111,7 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
     if (id) {
       const fallas: string[] = [];
       if (persona || correo.trim() || tel.trim()) {
-        const { error } = await createClient().from("personas_contacto").upsert({ persona_id: id, correo: correo.trim().toLowerCase() || null, telefono: tel.trim() || null });
+        const { error } = await createClient().from("personas_contacto").upsert({ persona_id: id, correo: suCorreo || null, telefono: tel.trim() || null });
         if (error) fallas.push("el correo o el teléfono");
       }
       await borrar("cuartos_a_cargo", { persona_id: id }).catch(() => null);
@@ -113,15 +120,23 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
       if (pin.trim()) { const r = await llamar("admin_poner_pin", { p_persona: id, p_pin: pin.trim() }); if (!r.ok) fallas.push("el PIN"); }
       if (fallas.length) aviso(`La ficha se guardó, pero faltó guardar ${fallas.join(" y ")}. Ábrela y prueba de nuevo.`, { tono: "error" });
     }
-    setGuardando(false); aviso(persona ? "Persona guardada." : "Persona agregada."); await recargar(); onCerrar();
+    // si se da acceso, la hoja que sigue ya dice cómo quedó: un aviso encima la taparía
+    if (!conAcceso || !id) { setGuardando(false); aviso(persona ? "Persona guardada." : "Persona agregada."); await recargar(); return onCerrar(); }
+    await pedirAcceso(id);
+    setGuardando(false);
+  };
+  const pedirAcceso = async (id: string) => {
+    const r = await darAcceso(id).catch(() => ({ ok: false as const, error: "No hay conexión con el inventario. Revisa tu internet y prueba de nuevo." }));
+    setAcceso({ id, r });
+    await recargar();
   };
 
-  const linkMsg = `Hola ${f.nombre.split(" ")[0]}, ya estás en el inventario de ASTRA. Entra a ${typeof window !== "undefined" ? window.location.origin : ""}/entrar, toca “Olvidé mi contraseña”, escribe ${correo || "tu correo"} y crea tu clave desde el link que te llega.`;
+  if (acceso) return <HojaAcceso nombre={f.nombre.trim()} estado={acceso} onReintentar={() => pedirAcceso(acceso.id)} onCerrar={onCerrar} />;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={persona ? persona.nombre : "Invitar persona"} sub={persona?.codigo ?? undefined}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} aria-busy={guardando} onClick={intentar(guardar)}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} aria-busy={guardando} onClick={intentar(() => guardar())}>{guardando ? "Guardando…" : persona ? "Guardar" : "Invitar"}</button></>}>
       <Campo etiqueta="Nombre completo" error={error("nombre")}><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!persona} /></Campo>
-      <Campo etiqueta="Correo" error={error("correo")} ayuda={persona?.user_id ? "Ya tiene cuenta." : "Con este correo se une a su ficha al entrar por primera vez."}><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.com" /></Campo>
+      <Campo etiqueta="Correo" error={error("correo")} ayuda={persona?.user_id ? "Ya tiene cuenta. Si lo cambias aquí, para entrar sigue usando el de siempre." : "Con este correo entra al inventario."}><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.com" /></Campo>
       <Campo etiqueta="Teléfono (opcional)"><input type="text" value={tel} onChange={(e) => setTel(e.target.value)} /></Campo>
       <Campo etiqueta="Qué puede hacer" ayuda={soyYo ? "Tu propio rol lo tiene que cambiar otro administrador." : EXPLICA[f.rol]}>{soyYo ? <b>{ROLES[f.rol]}</b> : <Chips etiqueta="Rol" valor={f.rol} onCambio={(v) => poner("rol", v)} opciones={(Object.keys(ROLES) as Rol[]).map((r) => ({ v: r, l: ROLES[r] }))} />}</Campo>
       {(f.rol === "directivo" || f.rol === "admin") && <label className="interruptor"><input type="checkbox" checked={f.puede_autorizar} onChange={(e) => poner("puede_autorizar", e.target.checked)} /><span>Puede autorizar bajas y préstamos externos</span></label>}
@@ -136,7 +151,44 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
       )}
       <Campo etiqueta="PIN de la tablet (4 números)" error={error("pin")} ayuda={api.conPin.has(persona?.id ?? "") ? "Ya tiene PIN. Escribe uno nuevo solo si quieres cambiarlo." : "Con el PIN registra lo que saca en la tablet del cuarto."}><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" /></Campo>
       {persona && !soyYo && <label className="interruptor"><input type="checkbox" checked={!f.activo} onChange={(e) => poner("activo", !e.target.checked)} /><span>Ya no trabaja con ASTRA (se desactiva, la historia queda)</span></label>}
-      {!persona && correoBien && <div className="tarjeta-int" style={{ display: "grid" }}><b>Mensaje para mandarle</b><p className="sub" style={{ margin: "4px 0 8px" }}>{linkMsg}</p><button className="btn sec chico" onClick={() => { void navigator.clipboard.writeText(linkMsg); aviso("Mensaje copiado."); }}><Icono n="copiar" s={16} />Copiar</button></div>}
+      {persona && !soyYo && f.activo && (
+        <div className="tarjeta-int acceso">
+          <div><b>{persona.user_id ? "¿Olvidó su contraseña?" : "Todavía no tiene cuenta"}</b><p className="sub">{!persona.user_id ? "Se crea con su correo y te doy una clave para que se la mandes." : seguro ? "La contraseña que usa ahora dejará de servir." : "Le das una clave nueva y, al entrar, crea la suya."}</p></div>
+          {!persona.user_id ? <button type="button" className="btn sec chico" disabled={guardando} aria-busy={guardando} onClick={intentar(() => (correo.trim() ? guardar(true) : aviso("Primero escribe su correo.", { tono: "error" })))}><Icono n="llave" s={16} />Crear su cuenta</button>
+            : seguro ? <div className="fila junto"><button type="button" className="btn fantasma chico" onClick={() => setSeguro(false)}>No</button><button type="button" className="btn chico" disabled={guardando} aria-busy={guardando} onClick={() => { setGuardando(true); void pedirAcceso(persona.id).finally(() => setGuardando(false)); }}>Sí, darle otra</button></div>
+              : <button type="button" className="btn sec chico" onClick={() => setSeguro(true)}><Icono n="llave" s={16} />Darle una clave nueva</button>}
+        </div>
+      )}
+    </Hoja>
+  );
+}
+
+type EstadoAcceso = { id: string; r: Awaited<ReturnType<typeof darAcceso>> };
+
+/** La clave recién creada, lista para mandar. No se vuelve a mostrar. */
+function HojaAcceso({ nombre, estado, onReintentar, onCerrar }: { nombre: string; estado: EstadoAcceso; onReintentar: () => Promise<void>; onCerrar: () => void }) {
+  const [enviando, setEnviando] = useState(false);
+  const [copiado, setCopiado] = useState<"" | "si" | "no">("");
+  const { r } = estado;
+  if (!r.ok) {
+    return (
+      <Hoja abierta onCerrar={onCerrar} titulo="La ficha está guardada" sub={nombre}
+        pie={<><button className="btn sec" onClick={onCerrar}>Cerrar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={() => { setEnviando(true); void onReintentar().finally(() => setEnviando(false)); }}>{enviando ? "Creando…" : "Probar de nuevo"}</button></>}>
+        <div className="acceso-falla" role="alert"><Icono n="alerta" s={20} /><div><b>Su cuenta no quedó lista</b><p>{r.error}</p></div></div>
+        <p className="sub" style={{ margin: 0 }}>No se perdió nada. También puedes crear su cuenta después, desde su ficha.</p>
+      </Hoja>
+    );
+  }
+  const sitio = typeof window !== "undefined" ? window.location.origin : "";
+  const mensaje = `Hola ${nombre.split(" ")[0]}, ya tienes acceso al inventario de ASTRA.\n\nEntra a: ${sitio}/entrar\nCorreo: ${r.correo}\nClave temporal: ${r.clave}\n\nLa primera vez te va a pedir que crees tu propia contraseña.`;
+  const copiar = async () => { try { await navigator.clipboard.writeText(mensaje); setCopiado("si"); } catch { setCopiado("no"); } };
+  return (
+    <Hoja abierta onCerrar={onCerrar} titulo="Su cuenta está lista" sub={nombre}
+      pie={<><button className="btn sec" onClick={onCerrar}>Listo</button><button className="btn" onClick={() => void copiar()}><Icono n={copiado === "si" ? "check" : "copiar"} s={18} />{copiado === "si" ? "Copiado" : "Copiar mensaje"}</button></>}>
+      <p style={{ margin: 0 }}>Copia este mensaje y mándaselo por WhatsApp. <b>La clave no se vuelve a mostrar.</b></p>
+      <pre className="acceso-mensaje">{mensaje}</pre>
+      <p className="sub" role="status" style={{ margin: 0 }}>{copiado === "no" ? "No se pudo copiar solo. Mantén apretado el mensaje para seleccionarlo y copiarlo." : "Si se pierde, en su ficha le puedes dar otra."}</p>
+      {/^https?:\/\/(localhost|127\.|192\.168\.|10\.)/.test(sitio) && <p className="acceso-local"><Icono n="alerta" s={16} />Este link todavía no abre fuera de aquí. Mándalo cuando el sistema esté publicado en internet.</p>}
     </Hoja>
   );
 }
