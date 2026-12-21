@@ -22,6 +22,10 @@ describe("instalar la app", () => {
     expect(png("src/app/apple-icon.png")).toEqual({ medida: "180x180", color: 2 });
   });
 
+  it("el de los avisos (junto a la hora) mide 96 y tiene transparencia: Android solo pinta su silueta", () => {
+    expect(png("public/icono-aviso.png")).toEqual({ medida: "96x96", color: 6 });
+  });
+
   it("las capturas y los accesos rápidos apuntan a cosas que existen", () => {
     for (const c of m.screenshots!) expect(existsSync(`public${c.src}`), c.src).toBe(true);
     for (const s of [m.start_url!, ...m.shortcuts!.map((x) => x.url)]) expect(existsSync(`src/app/(app)${s}/page.tsx`), s).toBe(true);
