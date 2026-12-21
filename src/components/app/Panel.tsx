@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useDatos } from "@/lib/datos";
 import { TarjetaInstalar } from "./Instalar";
+import { TarjetaAvisos } from "./ActivarAvisos";
 import { bs, diasEntre, fechaLarga, hace, hoyISO, plural, sumarDias, diaDe, unidades, fechaCorta } from "@/lib/util";
 import { Icono, type NombreIcono } from "./iconos";
 import { Avatar, Insignia, Vacio } from "./ui";
@@ -60,6 +61,7 @@ export function Panel() {
   return (
     <div className="pagina">
       <TarjetaInstalar />
+      <TarjetaAvisos />
       <div className="saludo">
         <div><h2>Hola, {nombre}</h2><p>{fechaLarga(hoy)}</p></div>
         {puedeOperar && (

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useDatos, type Api } from "@/lib/datos";
 import { notificar } from "@/lib/pwa";
+import { mirarPush, usePush } from "@/lib/push";
+import { ActivarAvisos } from "./ActivarAvisos";
 import { fechaCorta, hace, plural, sumarDias } from "@/lib/util";
 import { Icono, type NombreIcono } from "./iconos";
 import { Hoja } from "./ui";
@@ -82,18 +84,22 @@ export function Campana() {
   const leidos = useMemo(() => new Set<string>(JSON.parse(leidosTxt)), [leidosTxt]);
   const nuevos = avisos.filter((a) => !leidos.has(a.id));
   const vistos = useRef<Set<string> | null>(null);
+  const push = usePush();
+  useEffect(() => { if (!cargando && api.yo && !api.tablet) void mirarPush(); }, [cargando, api.yo?.id, api.tablet?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- solo al entrar
+  // El número sobre el ícono de la app, como en las demás.
+  useEffect(() => { if (cargando) return; const n = navigator as { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> }; void (nuevos.length ? n.setAppBadge?.(nuevos.length) : n.clearAppBadge?.())?.catch(() => null); }, [nuevos.length, cargando]);
 
   // Aviso del sistema (si la persona lo activó) cuando aparece algo nuevo con la app abierta.
   useEffect(() => {
     if (cargando) return;
     const ids = new Set(avisos.map((a) => a.id));
-    if (vistos.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
+    if (push !== "prendido" && vistos.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
       for (const a of avisos) if (!vistos.current.has(a.id) && !leidos.has(a.id) && a.tono !== "info") {
         void notificar(a.titulo, a.texto, a.id, a.href);
       }
     }
     vistos.current = ids;
-  }, [avisos, cargando, leidos]);
+  }, [avisos, cargando, leidos, push]);
 
   if (api.tablet) return null;
   return (
@@ -107,19 +113,11 @@ export function Campana() {
 }
 
 function HojaAvisos({ avisos, leidos, onCerrar }: { avisos: Notificacion[]; leidos: Set<string>; onCerrar: () => void }) {
-  const [permiso, setPermiso] = useState<NotificationPermission | "no">(() => (typeof Notification === "undefined" ? "no" : Notification.permission));
   const sinLeer = avisos.filter((a) => !leidos.has(a.id));
-  const pedir = async () => { if (typeof Notification === "undefined") return; setPermiso(await Notification.requestPermission()); };
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Avisos" sub={sinLeer.length ? plural(sinLeer.length, "sin leer", "sin leer") : "Estás al día"}
       pie={sinLeer.length ? <button className="btn sec" onClick={() => marcar(avisos.map((a) => a.id))}><Icono n="check" s={18} />Marcar todo como leído</button> : undefined}>
-      {permiso === "default" && (
-        <div className="aviso-permiso">
-          <Icono n="campana" s={20} />
-          <div><b>¿Te aviso también en este aparato?</b><span>Sale una notificación cuando algo se atrasa o falta material, mientras la app esté abierta.</span></div>
-          <button className="btn chico" onClick={() => void pedir()}>Activar</button>
-        </div>
-      )}
+      <ActivarAvisos />
       {avisos.length === 0 ? (
         <div className="vacio"><span><Icono n="check" s={26} /></span><b>Todo en orden</b><p className="sub">Cuando algo se atrase, se agote o falte material para un curso, aparece aquí.</p></div>
       ) : (

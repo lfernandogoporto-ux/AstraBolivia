@@ -88,6 +88,18 @@ async function foto(url) {
   return r;
 }
 
+// Llega un aviso, aunque la app esté cerrada. Siempre se muestra: si no, iPhone y Chrome quitan el permiso.
+self.addEventListener("push", (e) => {
+  let d = {}; try { d = e.data?.json() ?? {}; } catch { /* sin datos */ }
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.titulo || "ASTRA", {
+      body: d.texto || "Hay algo nuevo en el inventario.", icon: "/icono-192.png", badge: "/icono-aviso.png", lang: "es",
+      tag: d.etiqueta || "astra", renotify: true, vibrate: [120, 60, 120], data: { url: d.url || "/inicio" },
+    }),
+    self.navigator.setAppBadge?.().catch(() => {}),
+  ]));
+});
+
 // Tocar una notificación lleva a lo que avisa.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
