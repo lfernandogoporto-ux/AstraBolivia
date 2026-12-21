@@ -1,5 +1,5 @@
 // Deja abrir la app sin internet: guarda lo que ya se vio. Los datos del inventario los guarda la propia app.
-const V = "astra-v1";
+const V = "astra-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
