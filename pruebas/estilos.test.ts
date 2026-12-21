@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // si las dos zonas usan la misma clase, una deforma a la otra.
 const ZONAS = ["(app)/app.css", "entrar/entrar.css", "cuenta/clave/clave.css", "perdido.css", "landing.css"];
 // Piezas que varias zonas comparten a propósito; cada zona las ajusta dentro de su propia caja (y los estados `on` y `activo`).
-const COMPARTIDAS = /^(fondo-espacio|andes|brilla|saludo-brazo|astronauta|ico-prod|v3d-.+|on|activo)$/;
+const COMPARTIDAS = /^(fondo-espacio|andes|brilla|saludo-brazo|astronauta|nave-fuego|ico-prod|v3d-.+|on|activo)$/;
 
 const clases = (zona: string) => {
   const css = readFileSync(join(process.cwd(), "src/app", zona), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)/g, "");

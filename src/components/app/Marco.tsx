@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { ProveedorDatos, useDatos } from "@/lib/datos";
 import { alCambiarCola, pendientes, salir, vaciarCola } from "@/lib/acciones";
 import { Icono, type NombreIcono } from "./iconos";
-import { Avatar, ProveedorAvisos, useAviso, Esqueleto } from "./ui";
+import { Avatar, ProveedorAvisos, useAviso } from "./ui";
+import { CargaNave } from "./CargaNave";
 import { Buscador } from "./Buscador";
 import { Escaner } from "./Escaner";
 import { ProveedorOperar } from "./Operar";
@@ -154,7 +155,7 @@ function Casco({ children }: { children: ReactNode }) {
             <button type="button" className="buscador-boton" onClick={() => setBuscando(true)} aria-label="Buscar"><Icono n="buscar" s={18} /><span>¿Qué buscas?</span><kbd>Ctrl K</kbd></button>
           </div>
         </header>
-        {cargando && <div className="pagina"><Esqueleto filas={5} /></div>}
+        {cargando && <div className="pagina" aria-busy="true"><CargaNave /></div>}
         <main id="contenido" tabIndex={-1} hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</main>
       </div>
       {mas && (

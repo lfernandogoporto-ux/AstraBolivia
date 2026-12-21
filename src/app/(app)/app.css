@@ -1298,5 +1298,34 @@ body:has(.fondo-espacio.claro) .sala .m-zona { border-color: #b09a00; }
 .falla-ico { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--alerta-fondo); color: var(--senal); }
 body:has(.fondo-espacio.oscuro) .falla-ico { background: rgba(224, 17, 95, .18); color: #ff8ab3; }
 .app-cargando { gap: 14px; align-content: center; font-weight: 600; }
-.cargador { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(47, 107, 255, .25); border-top-color: var(--orbita); animation: gira 800ms linear infinite; }
-@media (prefers-reduced-motion: reduce) { .cargador, .btn[aria-busy="true"]::before { animation-duration: 2.4s; } }
+@media (prefers-reduced-motion: reduce) { .btn[aria-busy="true"]::before { animation-duration: 2.4s; } }
+
+/* La nave cargando: flota, su rayo sube cajas una tras otra y pasan estelas detrás. */
+.carga-nave { display: grid; justify-items: center; gap: 6px; padding: clamp(24px, 8vh, 80px) 16px; text-align: center; }
+.carga-nave p { margin: 0; font-weight: 600; font-size: 17px; color: var(--suave); }
+body:has(.fondo-espacio.oscuro) .carga-nave p { color: #c9d4f2; }
+.carga-nave-escena { position: relative; width: 320px; height: 230px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.carga-nave-nave { position: absolute; left: 50%; top: 6px; width: 214px; height: auto; translate: -50% 0; overflow: visible; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .35)); z-index: 2; }
+.carga-nave-rayo { position: absolute; left: 50%; top: 86px; width: 134px; height: 134px; translate: -44% 0; clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(143, 211, 255, .75), rgba(47, 107, 255, .12) 85%, transparent); border-radius: 0 0 40% 40% / 0 0 12% 12%; }
+.carga-nave-caja { position: absolute; left: 50%; bottom: 6px; translate: -36% 0; opacity: 0; z-index: 1; }
+.carga-nave-caja:first-of-type { opacity: 1; }
+.carga-nave-estela { position: absolute; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(158, 197, 255, .85), transparent); left: 100%; }
+.carga-nave-estela:nth-child(1) { top: 40px; width: 70px; } .carga-nave-estela:nth-child(2) { top: 64px; width: 46px; } .carga-nave-estela:nth-child(3) { top: 92px; width: 60px; }
+.carga-nave-puntos i { font-style: normal; }
+@media (prefers-reduced-motion: no-preference) {
+  .carga-nave-nave { animation: nave-flota 2.4s ease-in-out infinite alternate; }
+  .carga-nave-nave .nave-fuego { transform-box: fill-box; transform-origin: 100% 50%; animation: nave-fuego 150ms ease-in-out infinite alternate; }
+  .carga-nave-rayo { animation: nave-rayo 1.2s ease-in-out infinite alternate; }
+  .carga-nave-caja { animation: nave-sube 2.4s cubic-bezier(.45, 0, .2, 1) infinite; }
+  .carga-nave-caja:nth-of-type(2) { animation-delay: -1.6s; } .carga-nave-caja:nth-of-type(3) { animation-delay: -.8s; }
+  .carga-nave-estela { animation: nave-estela 1.1s linear infinite; }
+  .carga-nave-estela:nth-child(2) { animation-delay: -.4s; } .carga-nave-estela:nth-child(3) { animation-delay: -.75s; }
+  .carga-nave-puntos i { animation: nave-punto 1.2s steps(1) infinite; } .carga-nave-puntos i:nth-child(2) { animation-delay: .2s; } .carga-nave-puntos i:nth-child(3) { animation-delay: .4s; }
+}
+@keyframes nave-flota { from { transform: translateY(0) rotate(-1.5deg); } to { transform: translateY(-8px) rotate(1.5deg); } }
+@keyframes nave-fuego { from { transform: scaleX(.8); } to { transform: scaleX(1.08); } }
+@keyframes nave-rayo { from { opacity: .55; } to { opacity: 1; } }
+@keyframes nave-sube { 0% { opacity: 0; transform: translateY(6px) scale(1); } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-118px) scale(.35) rotate(24deg); } }
+@keyframes nave-estela { from { transform: translateX(0); } to { transform: translateX(-380px); } }
+@keyframes nave-punto { 0% { opacity: 0; } 30% { opacity: 1; } }
