@@ -7,7 +7,7 @@ import { actualizar, borrar, insertar, llamar } from "@/lib/acciones";
 import type { Producto, Reserva } from "@/lib/tipos";
 import { fechaLarga, hoyISO, plural, sumarDias } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
-import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso } from "./ui";
+import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Falta, Hoja, Insignia, Segmentado, Vacio, useAviso, useRevisar } from "./ui";
 import { buscar, camposProducto } from "@/lib/buscar";
 import { ROLES } from "@/lib/tipos";
 import { Elegir, Parecido } from "./Elegir";
@@ -156,6 +156,7 @@ function EntregarReserva({ r, onCerrar }: { r: Reserva; onCerrar: () => void }) 
   const aviso = useAviso();
   const resp = r.persona_id ? api.persona.get(r.persona_id) : undefined;
   const [quien, setQuien] = useState(resp?.nombre ?? "");
+  const entrega = useRevisar({ quien: quien.trim().length < 2 && "Escribe quién recibe el material." });
   const [vuelve, setVuelve] = useState(r.fecha < api.hoy ? api.hoy : r.fecha);
   const [enviando, setEnviando] = useState(false);
   const items = api.itemsDeReserva.get(r.id) ?? [];
@@ -169,9 +170,9 @@ function EntregarReserva({ r, onCerrar }: { r: Reserva; onCerrar: () => void }) 
   };
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Entregar la reserva" sub={`${r.titulo} · ${cuando(r.fecha, api.hoy)} ${horario(r)}`}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando || quien.trim().length < 2} onClick={() => void guardar()}>{enviando ? "Entregando…" : `Entregar ${plural(items.length, "cosa", "cosas")}`}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={entrega.intentar(guardar)}>{enviando ? "Entregando…" : `Entregar ${plural(items.length, "cosa", "cosas")}`}</button></>}>
       <ul className="kit-items">{items.map((i) => { const p = api.producto.get(i.producto); return p ? <li key={i.producto}><IconoProducto p={p} tam={30} /><span>{p.nombre}</span><b>×{i.cantidad}</b></li> : null; })}</ul>
-      <Campo etiqueta="Quién lo recibe"><input type="text" value={quien} onChange={(e) => setQuien(e.target.value)} placeholder="Nombre de quien se lo lleva" autoComplete="off" /></Campo>
+      <Campo etiqueta="Quién lo recibe" error={entrega.error("quien")}><input type="text" value={quien} onChange={(e) => setQuien(e.target.value)} placeholder="Nombre de quien se lo lleva" autoComplete="off" /></Campo>
       {r.presta ? <Campo etiqueta="Cuándo vuelve"><AtajosFecha valor={vuelve} onCambio={setVuelve} /></Campo>
         : <p className="sub">Este material se gasta en el curso: sale del inventario y no vuelve.</p>}
     </Hoja>
@@ -208,7 +209,13 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
     if (kit?.rama && !rama) setRama(kit.rama);
   };
   const horasMal = !!ini && !!fin && fin <= ini;
-  const listo = titulo.trim().length >= 2 && !!fecha && items.length > 0 && !horasMal && (!esMentor || !!persona);
+  const { error, intentar } = useRevisar({
+    titulo: titulo.trim().length < 2 && "Escribe el nombre del curso o taller.",
+    fecha: !fecha && "Elige el día.",
+    horas: horasMal && "Tiene que terminar después de empezar.",
+    persona: esMentor && !persona && "Elige quién es responsable.",
+    items: !items.length && "Agrega el material que vas a necesitar.",
+  });
 
   const guardar = async () => {
     setGuardando(true);
@@ -237,15 +244,14 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={reserva ? "Editar reserva" : "Nueva reserva"} sub="Aparta material para un curso o taller" ancha
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={!listo || guardando} onClick={() => void guardar()}>{guardando ? "Guardando…" : reserva ? "Guardar cambios" : "Apartar material"}</button></>}>
-      <Campo etiqueta="Nombre del curso o taller"><input type="text" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej.: Curso de cohetes para niños" maxLength={120} autoComplete="off" /></Campo>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} aria-busy={guardando} onClick={intentar(guardar)}>{guardando ? "Guardando…" : reserva ? "Guardar cambios" : "Apartar material"}</button></>}>
+      <Campo etiqueta="Nombre del curso o taller" error={error("titulo")}><input type="text" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej.: Curso de cohetes para niños" maxLength={120} autoComplete="off" /></Campo>
       <div className="res-form-fila">
-        <Campo etiqueta="Día"><input type="date" value={fecha} min={reserva ? undefined : hoyISO()} onChange={(e) => e.target.value && setFecha(e.target.value)} /></Campo>
+        <Campo etiqueta="Día" error={error("fecha")}><input type="date" value={fecha} min={reserva ? undefined : hoyISO()} onChange={(e) => e.target.value && setFecha(e.target.value)} /></Campo>
         <Campo etiqueta="Desde"><input type="time" value={ini} onChange={(e) => setIni(e.target.value)} /></Campo>
-        <Campo etiqueta="Hasta"><input type="time" value={fin} onChange={(e) => setFin(e.target.value)} /></Campo>
+        <Campo etiqueta="Hasta" error={horasMal ? "Tiene que terminar después de empezar." : undefined}><input type="time" value={fin} onChange={(e) => setFin(e.target.value)} /></Campo>
       </div>
-      {horasMal && <Insignia tono="alerta" icono="alerta">La hora de fin tiene que ser después de la de inicio</Insignia>}
-      <Campo etiqueta="Responsable">
+      <Campo etiqueta="Responsable" error={error("persona")}>
         {esMentor ? <div className="fila junto"><Avatar nombre={api.yo!.nombre} tam={30} /><b>{api.yo!.nombre}</b></div>
           : <Elegir etiqueta="Responsable" vacia="Sin responsable" limpiar valor={persona} onCambio={setPersona} opciones={gente.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} />}
       </Campo>
@@ -255,6 +261,7 @@ export function FormReserva({ reserva, inicial, onCerrar, onGuardada }: { reserv
 
       <section className="pila" style={{ gap: 10 }}>
         <h3 className="sec-t">Material que necesita</h3>
+        <Falta error={error("items")} />
         {api.kits.some((k) => k.activo) && (
           <select value="" onChange={(e) => { if (e.target.value) desdeKit(e.target.value); }} aria-label="Cargar desde un kit">
             <option value="">Cargar todo un kit…</option>

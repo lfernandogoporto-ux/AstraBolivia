@@ -7,7 +7,7 @@ import { actualizar, borrar, insertar, llamar, subirFoto } from "@/lib/acciones"
 import { TIPOS_MUEBLE, type Activo, type Caja, type Mueble } from "@/lib/tipos";
 import { hace, fechaCorta, plural } from "@/lib/util";
 import { CajaIso, Icono, IconoProducto } from "./iconos";
-import { Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Segmentado, useAviso } from "./ui";
+import { Campo, Cantidad, Chips, Falta, Hoja, Insignia, Mantener, Segmentado, useAviso, useRevisar } from "./ui";
 import { SelectorLugar, lugarVacio, useOperar, type Lugar } from "./Operar";
 import { buscar, camposProducto } from "@/lib/buscar";
 import { Parecido } from "./Elegir";
@@ -184,6 +184,8 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
   const [dest, setDest] = useState<Lugar>(lugarVacio(m?.ambiente ?? "D"));
 
   const [ocupado, setOcupado] = useState(false);
+  const { error, revisar } = useRevisar({ nombre: f.nombre.trim().length < 2 && "Escribe el nombre de la caja." });
+  const mov = useRevisar({ destino: !dest.mueble && "Elige el mueble adonde va la caja." });
   const unaVez = async (f: () => Promise<unknown>) => { setOcupado(true); try { await f(); } finally { setOcupado(false); } };
   const guardar = async () => {
     const r = await actualizar("cajas", { nombre: f.nombre.trim(), tipo: f.tipo, color: f.color, tamano: f.tamano, medidas: f.medidas.trim() || null, foto_url: f.foto_url || null }, { id: c.id });
@@ -231,13 +233,13 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
 
       {vista === "editar" && (
         <div className="pila">
-          <Campo etiqueta="Nombre"><input type="text" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></Campo>
+          <Campo etiqueta="Nombre" error={error("nombre")}><input type="text" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></Campo>
           <Campo etiqueta="Qué clase de caja es"><Chips etiqueta="Clase" valor={f.tipo} onCambio={(v) => setF({ ...f, tipo: v })} opciones={TIPOS_CAJA.map(([v, l]) => ({ v, l }))} /></Campo>
           <Campo etiqueta="Tamaño en la mesa"><Chips etiqueta="Tamaño" valor={f.tamano} onCambio={(v) => setF({ ...f, tamano: v })} opciones={TAMANOS} /></Campo>
           <Campo etiqueta="Color"><div className="colores">{COLORES.map((col) => <button key={col} type="button" aria-label={col} aria-pressed={f.color === col} className={f.color === col ? "on" : ""} style={{ background: col }} onClick={() => setF({ ...f, color: col })} />)}</div></Campo>
           <Campo etiqueta="Medidas (opcional)"><input type="text" value={f.medidas} placeholder="Ej.: 40 × 30 × 20 cm" onChange={(e) => setF({ ...f, medidas: e.target.value })} /></Campo>
           <div className="fila"><label className="btn sec chico"><Icono n="camara" s={16} />{f.foto_url ? "Cambiar foto" : "Poner foto"}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void subir(e.target.files?.[0])} /></label>{f.foto_url && <button className="btn fantasma chico" onClick={() => setF({ ...f, foto_url: "" })}>Quitar</button>}</div>
-          <button className="btn" onClick={() => void unaVez(guardar)} disabled={ocupado || f.nombre.trim().length < 2}>{ocupado ? "Guardando…" : "Guardar"}</button>
+          <button className="btn" onClick={() => { if (revisar()) void unaVez(guardar); }} disabled={ocupado} aria-busy={ocupado}>{ocupado ? "Guardando…" : "Guardar"}</button>
           <Mantener onConfirmar={() => void eliminar()}>Mantén apretado para borrar la caja</Mantener>
         </div>
       )}
@@ -245,8 +247,9 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
       {vista === "mover" && (
         <div className="pila">
           <p className="sub" style={{ margin: 0 }}>Lo que tiene adentro se va con ella.</p>
+          <Falta error={mov.error("destino")} />
           <SelectorLugar valor={dest} onCambio={setDest} />
-          <button className="btn" disabled={ocupado || !dest.mueble} onClick={() => void unaVez(mover)}>Mover aquí</button>
+          <button className="btn" disabled={ocupado} aria-busy={ocupado} onClick={() => { if (mov.revisar()) void unaVez(mover); }}>Mover aquí</button>
         </div>
       )}
     </Hoja>
@@ -261,6 +264,7 @@ export function PonerAqui({ m, lado, nivel, pos, caja, soloProducto, onCerrar }:
   const [q, setQ] = useState(""); const [sel, setSel] = useState(""); const [cant, setCant] = useState(1);
   const [nombre, setNombre] = useState(""); const [tipo, setTipo] = useState("caja"); const [color, setColor] = useState("#c8a06a"); const [tam, setTam] = useState("M");
   const [envia, setEnvia] = useState(false);
+  const { error, intentar } = useRevisar({ producto: modo === "producto" && !sel && "Elige qué producto pones aquí.", nombre: modo === "caja" && nombre.trim().length < 2 && "Escribe el nombre de la caja." });
   const { lista: todos, parecido } = useMemo(() => buscar(api.productos.filter((p) => p.activo && p.tipo_bien !== "activo"), q, (p) => camposProducto(api, p)), [api, q]);
   const lista = todos.slice(0, 30);
 
@@ -278,18 +282,19 @@ export function PonerAqui({ m, lado, nivel, pos, caja, soloProducto, onCerrar }:
   };
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Poner algo aquí" sub={api.lugarTexto(m.id, lado, nivel, pos, caja ?? null)}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={envia || (modo === "producto" ? !sel : nombre.trim().length < 2)} onClick={() => void guardar()}>Poner</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={envia} aria-busy={envia} onClick={intentar(guardar)}>Poner</button></>}>
       {!soloProducto && <Segmentado etiqueta="Qué pones" valor={modo} onCambio={setModo} opciones={[{ v: "producto", l: "Un producto" }, { v: "caja", l: "Una caja nueva" }]} />}
       {modo === "producto" ? (
         <>
           <div className="campo-buscar"><Icono n="buscar" s={18} /><input aria-label="Buscar producto" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca el producto" autoFocus /></div>
           <Parecido q={q} hay={parecido} />
+          <Falta error={error("producto")} />
           <div className="lugares" style={{ maxHeight: 260, overflowY: "auto" }}>{lista.map((p) => <button key={p.codigo} type="button" className={sel === p.codigo ? "on" : ""} onClick={() => setSel(p.codigo)}><span><IconoProducto p={p} tam={28} />{p.nombre}</span><small>{p.codigo}</small></button>)}</div>
           <Campo etiqueta="Cuántos hay"><Cantidad valor={cant} onCambio={setCant} grande /></Campo>
         </>
       ) : (
         <>
-          <Campo etiqueta="Nombre de la caja"><input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Caja de herramientas" autoFocus /></Campo>
+          <Campo etiqueta="Nombre de la caja" error={error("nombre")}><input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Caja de herramientas" autoFocus /></Campo>
           <Campo etiqueta="Clase"><Chips etiqueta="Clase" valor={tipo} onCambio={setTipo} opciones={TIPOS_CAJA.map(([v, l]) => ({ v, l }))} /></Campo>
           <Campo etiqueta="Tamaño"><Chips etiqueta="Tamaño" valor={tam} onCambio={setTam} opciones={TAMANOS} /></Campo>
           <Campo etiqueta="Color"><div className="colores">{COLORES.map((col) => <button key={col} type="button" aria-label={col} className={color === col ? "on" : ""} style={{ background: col }} onClick={() => setColor(col)} />)}</div></Campo>
