@@ -73,7 +73,9 @@ async function pagina(e, u) {
     return await (guardada ? Promise.race([red, new Promise((_, no) => setTimeout(() => no(new Error("muy lento")), PACIENCIA))]) : red);
   } catch {
     red.catch(() => {});
-    return guardada || (await buscar(PAGINAS, SIN_CONEXION)) || Response.error();
+    if (guardada) return guardada;
+    // Se va a la dirección propia del aviso: mostrado en otra, la página se da cuenta de que no es la suya y falla.
+    return u.pathname !== SIN_CONEXION && (await buscar(PAGINAS, SIN_CONEXION)) ? Response.redirect(`${SIN_CONEXION}?de=${encodeURIComponent(u.pathname + u.search)}`, 302) : Response.error();
   }
 }
 
