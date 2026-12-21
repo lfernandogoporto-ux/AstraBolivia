@@ -299,7 +299,7 @@ function Reponer({ producto, onCerrar }: { producto: string; onCerrar: () => voi
   };
   const guardar = async () => { const ok = await entrar(); if (ok) await anotar(); };
   const entrar = () => otro
-    ? enviar("stock_colocar", { p_producto: producto, p_mueble: lugar.mueble, p_lado: lugar.lado, p_nivel: lugar.nivel, p_posicion: lugar.pos, p_caja: lugar.caja || null, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `${cant === 1 ? "Se puso" : "Se pusieron"} ${cant} de ${prod.nombre}.`)
+    ? enviar("stock_colocar", { p_producto: producto, p_mueble: lugar.mueble, p_lado: lugar.lado, p_nivel: lugar.nivel, p_posicion: lugar.pos, p_caja: lugar.caja || null, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `${cant === 1 ? "Se puso" : "Se pusieron"} ${cant} de ${prod.nombre}.`, `Entrada de ${prod.nombre}`)
     : enviar("mov_registrar", { p_tipo: "entrada", p_stock: dest, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `${cant === 1 ? "Entró" : "Entraron"} ${cant} de ${prod.nombre}.`, `Entrada de ${prod.nombre}`);
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Reponer" sub={prod.nombre}
@@ -426,7 +426,7 @@ function KitSacar({ id, onCerrar }: { id: string; onCerrar: () => void }) {
   const faltan = items.filter((i) => { const p = api.producto.get(i.producto); return p ? api.enCasa(p) < i.cantidad : true; });
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={`Kit: ${kit.nombre}`} sub={kit.descripcion ?? undefined}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={faltan.length > 0 || enviando} aria-busy={enviando} onClick={() => revisar() && enviar("kit_sacar", { p_kit: id, p_para: nombre.trim(), p_uso: uso.trim() || null, p_vuelve: presta ? vuelve : null, p_rama: kit.rama }, "Kit registrado.")}>Sacar el kit</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={faltan.length > 0 || enviando} aria-busy={enviando} onClick={() => revisar() && enviar("kit_sacar", { p_kit: id, p_para: nombre.trim(), p_uso: uso.trim() || null, p_vuelve: presta ? vuelve : null, p_rama: kit.rama }, "Kit registrado.", `Kit ${kit.nombre} para ${nombre.trim()}`)}>Sacar el kit</button></>}>
       <div className="lista">
         {items.map((i) => { const p = api.producto.get(i.producto); const hay = p ? api.enCasa(p) : 0; return (
           <div key={i.producto} className="fila-item" style={{ cursor: "default" }}>

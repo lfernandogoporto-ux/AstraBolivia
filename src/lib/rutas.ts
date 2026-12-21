@@ -1,8 +1,8 @@
 // Reglas de rutas que comparten el proxy y la vuelta de inicio de sesión. Viven aquí para poder probarlas solas.
 
-const PUBLICAS = ["/entrar", "/auth"];
+const PUBLICAS = ["/entrar", "/auth", "/sin-conexion"];
 
-/** Páginas que se ven sin sesión: la portada, la entrada y la vuelta de los links del correo. */
+/** Páginas que se ven sin sesión: la portada, la entrada, la vuelta de los links del correo y el aviso de que no hay internet. */
 export const esPublica = (ruta: string) =>
   ruta === "/" || PUBLICAS.some((p) => ruta === p || ruta.startsWith(`${p}/`));
 

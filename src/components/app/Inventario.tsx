@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useIr } from "@/lib/ir";
 import Link from "next/link";
 import { useDatos, type EstadoStock } from "@/lib/datos";
 import { bs, fechaCorta, fechaDocumento, hace, hoyISO, plural, unidades } from "@/lib/util";
@@ -21,7 +22,7 @@ const AYUDA_TIPO: Record<TipoBien, string> = { consumible: "Se acaba al usarlo: 
 
 export function Inventario() {
   const { api } = useDatos();
-  const router = useRouter();
+  const { ir } = useIr();
   const sp = useSearchParams();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
@@ -106,7 +107,7 @@ export function Inventario() {
       <Parecido q={q} hay={parecido} />
       {vista === "tienda" ? (
         lista.length === 0 ? <section className="tarjeta"><Vacio icono="buscar" titulo={q.trim() ? `No encontré «${q.trim()}»` : "No hay nada con ese filtro"} texto="Quita algún filtro o cambia lo que buscas." /></section> : <>
-          <RejillaProductos items={tarjetas} onAbrir={(c) => router.push(`/inventario?p=${encodeURIComponent(c)}`)} onUbicar={(id) => { const m = api.mueble.get(id); if (m) router.push(`/plano/${m.ambiente}?m=${id}`); }} />
+          <RejillaProductos items={tarjetas} onAbrir={(c) => ir(`/inventario?p=${encodeURIComponent(c)}`)} onUbicar={(id) => { const m = api.mueble.get(id); if (m) ir(`/plano/${m.ambiente}?m=${id}`); }} />
           <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
         </>
       ) : <section className="tarjeta sin-relleno">
@@ -120,7 +121,7 @@ export function Inventario() {
                   const donde = p.tipo_bien === "activo" ? (act[0] ? api.lugarTexto(act[0].mueble_id) : "—") : filas[0] ? api.lugarTexto(filas[0].mueble_id, filas[0].lado, filas[0].nivel, filas[0].posicion, filas[0].caja_id) : "Sin lugar";
                   const mas = (p.tipo_bien === "activo" ? act.length : filas.length) - 1;
                   return (
-                    <tr key={p.codigo} onClick={() => router.push(`/inventario?p=${encodeURIComponent(p.codigo)}`)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") router.push(`/inventario?p=${encodeURIComponent(p.codigo)}`); }} className="fila-click">
+                    <tr key={p.codigo} onClick={() => ir(`/inventario?p=${encodeURIComponent(p.codigo)}`)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") ir(`/inventario?p=${encodeURIComponent(p.codigo)}`); }} className="fila-click">
                       <td><div className="fila junto" style={{ flexWrap: "nowrap" }}><IconoProducto p={p} tam={40} /><div style={{ minWidth: 0 }}><div className="t-fuerte">{p.nombre}</div><div className="sub">{p.codigo}{p.especificacion ? ` · ${p.especificacion}` : ""}</div></div></div></td>
                       <td className="sub col-donde">{donde}{mas > 0 && <b> +{mas}</b>}</td>
                       <td className="num-col"><span className="cifra">{api.enCasa(p)}</span>{api.fuera(p) > 0 && <small className="sub"> +{api.fuera(p)} afuera</small>}</td>
@@ -136,7 +137,7 @@ export function Inventario() {
         <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
       </section>}
 
-      {abierto && <FichaProducto codigo={abierto} onCerrar={() => router.push("/inventario")} />}
+      {abierto && <FichaProducto codigo={abierto} onCerrar={() => ir("/inventario")} />}
       {nuevo && <FormProducto onCerrar={() => setNuevo(false)} />}
     </div>
   );

@@ -3,23 +3,26 @@
 import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useDatos } from "@/lib/datos";
+import { useDatos, type Api } from "@/lib/datos";
 import { Esqueleto, Vacio } from "./ui";
 import { buscar } from "@/lib/buscar";
+
+/** Adónde lleva el código de una etiqueta: la ficha del producto o equipo, la caja o el mueble. */
+export function destinoDe(api: Api, codigo: string) {
+  const c = codigo.trim().toUpperCase(); // a mano se escribe de cualquier forma: cj-0011
+  const a = api.activo.get(c); if (a) return `/inventario?p=${encodeURIComponent(a.producto)}`;
+  const p = api.producto.get(c); if (p) return `/inventario?p=${encodeURIComponent(p.codigo)}`;
+  const cj = api.cajas.find((x) => x.codigo === c); const mc = cj && api.mueble.get(cj.mueble_id);
+  if (cj && mc) return `/plano/${mc.ambiente}?m=${mc.id}&c=${cj.id}`;
+  const m = api.muebles.find((x) => x.codigo === c); if (m) return `/plano/${m.ambiente}?m=${m.id}`;
+  return null;
+}
 
 /** Lo que pasa al escanear una etiqueta QR: lleva directo a la ficha del producto, equipo, caja o mueble. */
 export function Resolver({ codigo }: { codigo: string }) {
   const { api, cargando } = useDatos();
   const router = useRouter();
-  const destino = useMemo(() => {
-    const c = codigo.trim().toUpperCase(); // a mano se escribe de cualquier forma: cj-0011
-    const a = api.activo.get(c); if (a) return `/inventario?p=${encodeURIComponent(a.producto)}`;
-    const p = api.producto.get(c); if (p) return `/inventario?p=${encodeURIComponent(p.codigo)}`;
-    const cj = api.cajas.find((x) => x.codigo === c); const mc = cj && api.mueble.get(cj.mueble_id);
-    if (cj && mc) return `/plano/${mc.ambiente}?m=${mc.id}&c=${cj.id}`;
-    const m = api.muebles.find((x) => x.codigo === c); if (m) return `/plano/${m.ambiente}?m=${m.id}`;
-    return null;
-  }, [codigo, api]);
+  const destino = useMemo(() => destinoDe(api, codigo), [codigo, api]);
   useEffect(() => { if (!cargando && destino) router.replace(destino); }, [cargando, destino, router]);
   const nada = !cargando && !destino;
   const parecidos = useMemo(() => {

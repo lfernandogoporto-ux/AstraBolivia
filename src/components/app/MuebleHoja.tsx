@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+
+import { useIr } from "@/lib/ir";
 import { useDatos } from "@/lib/datos";
 import { actualizar, borrar, insertar, llamar, subirFoto } from "@/lib/acciones";
 import { TIPOS_MUEBLE, type Activo, type Caja, type Mueble } from "@/lib/tipos";
@@ -54,13 +55,13 @@ function ActivoFijo({ codigo }: { codigo: string }) {
 // ---------- estante: vista de frente ----------
 function Estante({ m, onCaja, onPoner }: { m: Mueble; onCaja: (id: string) => void; onPoner: (lado: number, nivel: number, pos: number) => void }) {
   const { api } = useDatos();
-  const router = useRouter();
+  const { ir: irA } = useIr();
   const esStaff = api.puede("admin", "directivo", "staff");
   const [lado, setLado] = useState(1);
   const filas = (api.stockDeMueble.get(m.id) ?? []).filter((s) => s.cantidad > 0);
   const cajas = api.cajasDeMueble.get(m.id) ?? [];
   const niveles = m.tipo === "zona_piso" || m.niveles.length === 0 ? [1] : m.niveles.map((n) => n || 1);
-  const ir = (cod: string) => router.push(`/inventario?p=${encodeURIComponent(cod)}`);
+  const ir = (cod: string) => irA(`/inventario?p=${encodeURIComponent(cod)}`);
 
   return (
     <div className="pila">
@@ -103,7 +104,7 @@ function Estante({ m, onCaja, onPoner }: { m: Mueble; onCaja: (id: string) => vo
 function Mesa({ m, onCaja, onPoner, cajaId }: { m: Mueble; onCaja: (id: string) => void; onPoner: (nivel: number) => void; cajaId: string | null }) {
   const { api, recargar } = useDatos();
   const aviso = useAviso();
-  const router = useRouter();
+  const { ir } = useIr();
   const esStaff = api.puede("admin", "directivo", "staff");
   const [nivel, setNivel] = useState(1);
   const [local, setLocal] = useState<Record<string, { x: number; y: number }>>({});
@@ -157,7 +158,7 @@ function Mesa({ m, onCaja, onPoner, cajaId }: { m: Mueble; onCaja: (id: string) 
         })}
         {nivel === 1 && activos.filter((a) => a.pos_x != null).map((a) => {
           const p = api.producto.get(a.producto); const l = local[a.codigo] ?? { x: a.pos_x!, y: a.pos_y! };
-          return p ? <div key={a.codigo} className={`mesa-activo${esStaff ? " arrastrable" : ""}`} style={{ left: `${l.x}%`, top: `${l.y}%` }} onPointerDown={(e) => arrastrar(e, a.codigo, "activo", l, () => router.push(`/inventario?p=${encodeURIComponent(p.codigo)}`))}><IconoProducto p={p} tam={64} /><span className="mesa-etq">{a.codigo}</span></div> : null;
+          return p ? <div key={a.codigo} className={`mesa-activo${esStaff ? " arrastrable" : ""}`} style={{ left: `${l.x}%`, top: `${l.y}%` }} onPointerDown={(e) => arrastrar(e, a.codigo, "activo", l, () => ir(`/inventario?p=${encodeURIComponent(p.codigo)}`))}><IconoProducto p={p} tam={64} /><span className="mesa-etq">{a.codigo}</span></div> : null;
         })}
         {cajas.length === 0 && !activos.length && <span className="mesa-vacia">No hay nada {nivel === 1 ? "encima" : "debajo"}</span>}
       </div>
@@ -172,7 +173,7 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
   const { api, recargar } = useDatos();
   const aviso = useAviso();
   const operar = useOperar();
-  const router = useRouter();
+  const { cambiar } = useIr();
   const [vista, setVista] = useState<"contenido" | "editar" | "mover">("contenido");
   const c = api.caja.get(c0.id) ?? c0;
   const filas = api.stockDeCaja.get(c.id) ?? [];
@@ -196,7 +197,7 @@ export function CajaPanel({ caja: c0, onCerrar }: { caja: Caja; onCerrar: () => 
     const dm = api.mueble.get(dest.mueble); if (!dm) return;
     const r = await llamar("caja_mover", { p_caja: c.id, p_mueble: dm.id, p_lado: dest.lado, p_nivel: dest.nivel, p_posicion: dest.pos, p_x: dm.tipo === "mesa" ? 50 : null, p_y: dm.tipo === "mesa" ? 50 : null });
     if (!r.ok) return aviso(r.error, { tono: "error" });
-    aviso(`${c.nombre} ahora está en ${dm.codigo}.`); await recargar(); onCerrar(); router.replace(`/plano/${dm.ambiente}?m=${dm.id}&c=${c.id}`);
+    aviso(`${c.nombre} ahora está en ${dm.codigo}.`); await recargar(); onCerrar(); cambiar(`/plano/${dm.ambiente}?m=${dm.id}&c=${c.id}`);
   };
   const subir = async (file?: File) => { if (!file) return; const r = await subirFoto(file, "cajas"); if (r.ok && r.datos) setF((x) => ({ ...x, foto_url: r.datos! })); else if (!r.ok) aviso(r.error, { tono: "error" }); };
   const eliminar = async () => {

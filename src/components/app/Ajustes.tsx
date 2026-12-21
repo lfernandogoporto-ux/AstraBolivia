@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useDatos } from "@/lib/datos";
+import { BotonInstalar } from "./Instalar";
 import { actualizar, llamar, explicar } from "@/lib/acciones";
 import { csv, descargar, diasEntre, fechaCorta, hoyISO, leerCsv, plano, plural } from "@/lib/util";
 import type { TipoBien } from "@/lib/tipos";
@@ -166,7 +167,7 @@ function Cuenta() {
     <section className="tarjeta">
       <header><h2>Mi cuenta</h2></header>
       <div className="fila entre"><div><b>{api.yo?.nombre}</b><div className="sub">{api.yo?.codigo}</div></div><Link className="btn sec" href="/cuenta/clave"><Icono n="llave" s={18} />Cambiar contraseña</Link></div>
-      <p className="sub" style={{ marginBottom: 0 }}>Para tenerla como app en el celular o la tablet: ábrela en el navegador y elige “Agregar a la pantalla de inicio”.</p>
+      <div className="fila" style={{ marginTop: 12 }}><BotonInstalar className="btn sec"><Icono n="descargar" s={18} />Instalar la app en este aparato</BotonInstalar></div>
     </section>
   );
 }

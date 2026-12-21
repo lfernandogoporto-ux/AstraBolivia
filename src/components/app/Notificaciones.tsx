@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useDatos, type Api } from "@/lib/datos";
+import { notificar } from "@/lib/pwa";
 import { fechaCorta, hace, plural, sumarDias } from "@/lib/util";
 import { Icono, type NombreIcono } from "./iconos";
 import { Hoja } from "./ui";
@@ -88,7 +89,7 @@ export function Campana() {
     const ids = new Set(avisos.map((a) => a.id));
     if (vistos.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
       for (const a of avisos) if (!vistos.current.has(a.id) && !leidos.has(a.id) && a.tono !== "info") {
-        try { new Notification(a.titulo, { body: a.texto, icon: "/logo-astra.webp", tag: a.id }); } catch { /* el navegador no deja */ }
+        void notificar(a.titulo, a.texto, a.id, a.href);
       }
     }
     vistos.current = ids;

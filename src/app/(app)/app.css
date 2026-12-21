@@ -1340,3 +1340,19 @@ body:has(.fondo-espacio.oscuro) .carga-nave p { color: #c9d4f2; }
 .acceso-falla p { margin: 4px 0 0; color: var(--tinta); }
 .acceso-local { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--aviso-fondo); color: var(--aviso); font-size: 14px; font-weight: 600; line-height: 1.4; }
 .acceso-local svg { flex: none; margin-top: 2px; }
+
+/* ---------- la app instalada ---------- */
+button.estado-red { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; }
+.estado-red b { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, .16); font-size: 12px; }
+.estado-red.mal { background: var(--alerta-fondo); color: var(--senal-txt); }
+.pend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--tiza); color: var(--tinta); }
+.pend > div:first-of-type { flex: 1 1 200px; }
+.pend b, .pend small { display: block; } .pend small { color: var(--suave); } .pend p { margin: 4px 0 0; font-size: 14px; }
+.pend.mal { box-shadow: inset 3px 0 0 var(--senal); }
+.version-nueva { display: flex; align-items: center; gap: 10px; padding: 10px 24px; background: var(--info-fondo); color: var(--orbita-txt); font-weight: 600; font-size: 14.5px; }
+.version-nueva span { flex: 1; } .version-nueva svg { flex: none; }
+.tarjeta-instalar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 18px; padding: 14px 18px; }
+.tarjeta-instalar > div:first-of-type { flex: 1 1 220px; } .tarjeta-instalar p { margin: 2px 0 0; } .tarjeta-instalar img { border-radius: 13px; flex: none; }
+.pasos-instalar { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.pasos-instalar li { display: flex; gap: 12px; align-items: center; font-size: 16px; } .pasos-instalar li > b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--orbita); color: #fff; }
+@media (max-width: 640px) { .version-nueva { padding: 10px 14px; } .cabecera .estado-red span { display: none; } }
