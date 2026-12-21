@@ -3,7 +3,8 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDatos } from "@/lib/datos";
-import { Chips, Qr, Vacio } from "./ui";
+import { Qr, Vacio } from "./ui";
+import { Filtro } from "./Filtro";
 import { Icono } from "./iconos";
 import { HOJA, pdfEtiquetas, type TamEtiqueta } from "@/lib/pdf";
 import { hoyISO } from "@/lib/util";
@@ -39,7 +40,8 @@ export function Etiquetas() {
     ];
   }, [api]);
 
-  const { lista: visibles, parecido } = useMemo(() => buscar(todas.filter((x) => vista === "todo" || x.clase === vista), q, (x) => [x.titulo, x.sub, x.lugar]), [todas, vista, q]);
+  const { lista: encontradas, parecido } = useMemo(() => buscar(todas, q, (x) => [x.titulo, x.sub, x.lugar]), [todas, q]);
+  const visibles = useMemo(() => encontradas.filter((x) => vista === "todo" || x.clase === vista), [encontradas, vista]);
   const marcadas = todas.filter((x) => sel.has(x.clave));
   const cuenta = (c: Clase) => marcadas.filter((x) => x.clase === c).length;
   const visiblesMarcadas = visibles.filter((x) => sel.has(x.clave)).length;
@@ -64,8 +66,10 @@ export function Etiquetas() {
   return (
     <div className="pagina">
       <div className="barra-filtros no-imprimir">
-        <Chips etiqueta="Tamaño" valor={tam} onCambio={setTam} opciones={[{ v: "chica", l: `Chicas · ${HOJA.chica.texto}` }, { v: "grande", l: `Grandes · ${HOJA.grande.texto}` }]} />
-        <Chips etiqueta="Qué mostrar" valor={vista} onCambio={setVista} opciones={[{ v: "todo" as Vista, l: "Todo", n: marcadas.length || undefined }, ...CLASES.map((c) => ({ v: c as Vista, l: NOMBRE[c][1], n: cuenta(c) || undefined }))]} />
+        <div className="filtro-par">
+          <Filtro rotulo="Mostrar" todas="Todo" valor={vista === "todo" ? "" : vista} onCambio={(v) => setVista(v || "todo")} opciones={CLASES.map((c) => ({ v: c, l: NOMBRE[c][1], ayuda: cuenta(c) ? `${cuenta(c)} ${cuenta(c) === 1 ? "marcada" : "marcadas"}` : undefined, n: encontradas.filter((x) => x.clase === c).length }))} />
+          <Filtro rotulo="Tamaño" valor={tam} onCambio={(v) => { if (v) setTam(v); }} opciones={[{ v: "chica", l: "Chicas", ayuda: HOJA.chica.texto }, { v: "grande", l: "Grandes", ayuda: HOJA.grande.texto }]} />
+        </div>
         <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o código" aria-label="Buscar qué etiquetar" /></div>
         <div className="fila junto">
           <button className="btn sec" disabled={!visibles.length} onClick={marcarVisibles}>{visibles.length && visiblesMarcadas === visibles.length ? "Desmarcar estos" : `Marcar ${vista === "todo" && !q.trim() ? "todo" : "estos"} (${visibles.length})`}</button>
@@ -79,7 +83,7 @@ export function Etiquetas() {
       <div className="etq-capa">
         <section className="tarjeta no-imprimir etq-lista">
           <Parecido q={q} hay={parecido} />
-          {grupos.length === 0 && <p className="sub" style={{ padding: 16 }}>No hay nada con «{q}».</p>}
+          {grupos.length === 0 && <p className="sub" style={{ padding: 16 }}>{q.trim() ? `No encontré «${q.trim()}»${vista === "todo" ? "" : ` en ${NOMBRE[vista][1].toLowerCase()}`}.` : "Todavía no hay nada de esto para etiquetar."}</p>}
           {grupos.map((g) => (
             <div key={g.c} className="etq-grupo">
               {grupos.length > 1 && <h3>{NOMBRE[g.c][1]} <small>{g.filas.length}</small></h3>}

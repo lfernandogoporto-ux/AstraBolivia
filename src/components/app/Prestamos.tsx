@@ -81,7 +81,7 @@ export function Prestamos() {
 
       <Parecido q={q} hay={vista === "historial" ? histParecido : parecido} />
       {vista !== "historial" ? (
-        lista.length === 0 ? <section className="tarjeta"><Vacio icono="check" titulo={vista === "atrasados" ? "Nadie debe nada" : "No hay nada prestado"} texto={q ? "Prueba con otra búsqueda." : "Cuando alguien se lleve algo con fecha de vuelta, aparece aquí."} /></section> : (
+        lista.length === 0 ? <section className="tarjeta"><Vacio icono="check" titulo={q.trim() ? `No encontré «${q.trim()}»` : vista === "atrasados" ? "Nadie debe nada" : "No hay nada prestado"} texto={q.trim() ? `Busqué en ${vista === "atrasados" ? "lo atrasado" : "lo que está afuera"}. Prueba con otra palabra o mira en Historial.` : "Cuando alguien se lleve algo con fecha de vuelta, aparece aquí."} /></section> : (
           <div className="grupos-prestamo">
             {porPersona.map(([quien, items]) => (
               <section key={quien} className="tarjeta grupo-pres">
@@ -112,7 +112,7 @@ export function Prestamos() {
         )
       ) : (
         <section className="tarjeta sin-relleno">
-          {hist.length === 0 ? <Vacio icono="reloj" titulo="Sin historial" /> : (
+          {hist.length === 0 ? <Vacio icono="reloj" titulo={q.trim() ? `No encontré «${q.trim()}» en el historial` : "Todavía no volvió nada"} /> : (
             <div className="tabla-envoltura"><table className="tabla tabla-hist"><thead><tr><th>Quién</th><th>Qué</th><th>Salió</th><th>Volvió</th><th>Quedó</th></tr></thead><tbody>
               {hist.slice(0, 80).map(({ p, s, prod, a }) => {
                 const dev = api.movimiento.get(p.devolucion!);

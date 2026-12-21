@@ -10,15 +10,18 @@ import { pdfInventario } from "@/lib/pdf";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
-import { Chips, Hoja, Insignia, Segmentado, Vacio } from "./ui";
+import { Hoja, Insignia, Segmentado, Vacio } from "./ui";
+import { Filtro } from "./Filtro";
 import { itemsDe, ordenar, ORDEN, RejillaProductos, type Orden } from "./Vitrina";
 import { useOperar } from "./Operar";
 import { FormProducto } from "./FormProducto";
 import { buscar, camposProducto } from "@/lib/buscar";
-import { Elegir, Parecido } from "./Elegir";
+import { Parecido } from "./Elegir";
 
 const TIPOS: Record<TipoBien, string> = { consumible: "Se gasta", reutilizable: "Se reutiliza", activo: "Equipo con código" };
 const AYUDA_TIPO: Record<TipoBien, string> = { consumible: "Se acaba al usarlo: pegamento, papel, tornillos", reutilizable: "Se usa y vuelve: tijeras, reglas, cables", activo: "Equipo caro con su propio código: impresoras, telescopios" };
+
+const SIN_AREA = "—";
 
 export function Inventario() {
   const { api } = useDatos();
@@ -45,19 +48,19 @@ export function Inventario() {
     return [...m.keys()].sort();
   }, [api.subcategorias]);
 
-  const { lista, parecido } = useMemo(() => {
-    const pasan = api.productos.filter((p) => {
-      if (!p.activo) return false;
-      if (cat && api.subcategorias.find((x) => x.codigo === p.subcategoria)?.categoria !== cat) return false;
-      if (tipo && p.tipo_bien !== tipo) return false;
-      if (rama && p.rama !== rama) return false;
-      return !estado || api.estado(p) === estado;
-    });
-    return buscar(pasan, q, (p) => camposProducto(api, p));
-  }, [api, q, cat, tipo, rama, estado]);
+  const categoriaDe = useMemo(() => new Map(api.subcategorias.map((s) => [s.codigo, s.categoria])), [api.subcategorias]);
+  const { lista, parecido, contar } = useMemo(() => {
+    const r = buscar(api.productos.filter((p) => p.activo), q, (p) => camposProducto(api, p));
+    const de = { estado: (p: Producto) => api.estado(p) as string, tipo: (p: Producto) => p.tipo_bien as string, rama: (p: Producto) => p.rama ?? SIN_AREA, cat: (p: Producto) => categoriaDe.get(p.subcategoria) ?? "" };
+    const puesto = { estado, tipo, rama, cat } as Record<keyof typeof de, string>;
+    const claves = Object.keys(de) as (keyof typeof de)[];
+    /** Cuántas cosas quedarían al elegir esa opción, contando la búsqueda y los demás filtros. */
+    const contar = (c: keyof typeof de, v: string) => r.lista.filter((p) => de[c](p) === v && claves.every((k) => k === c || !puesto[k] || de[k](p) === puesto[k])).length;
+    return { lista: r.lista.filter((p) => claves.every((k) => !puesto[k] || de[k](p) === puesto[k])), parecido: r.parecido, contar };
+  }, [api, q, cat, tipo, rama, estado, categoriaDe]);
 
   const activos = [estado, tipo, rama, cat].filter(Boolean).length;
-  const contar = (f: (p: Producto) => boolean) => api.productos.filter((p) => p.activo && f(p)).length;
+  const quitar = () => { setEstado(""); setTipo(""); setRama(""); setCat(""); };
   const tarjetas = useMemo(() => { const l = itemsDe(api, lista); return q.trim() && orden === "nombre" ? l : ordenar(l, orden); }, [api, lista, orden, q]);
   const nombreSub = (c: string) => api.subcategorias.find((s) => s.codigo === c)?.nombre ?? c;
 
@@ -67,7 +70,7 @@ export function Inventario() {
       const donde = (p: Producto) => p.tipo_bien === "activo"
         ? [...new Set((api.activosDeProducto.get(p.codigo) ?? []).map((a) => api.lugarTexto(a.mueble_id)))].join(", ")
         : (api.stockDeProducto.get(p.codigo) ?? []).map((s) => api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)).join(", ");
-      const filtros = [q.trim() && `«${q.trim()}»`, cat, tipo && TIPOS[tipo as TipoBien], rama && (api.rama.get(rama)?.nombre ?? rama), estado && ({ ok: "bien", bajo: "queda poco", agotado: "agotado" } as Record<string, string>)[estado]].filter(Boolean);
+      const filtros = [q.trim() && `«${q.trim()}»`, cat, tipo && TIPOS[tipo as TipoBien], rama && (rama === SIN_AREA ? "sin área" : api.rama.get(rama)?.nombre ?? rama), estado && ({ ok: "bien", bajo: "queda poco", agotado: "agotado" } as Record<string, string>)[estado]].filter(Boolean);
       const orden = [...lista].sort((a, b) => a.codigo.localeCompare(b.codigo));
       await pdfInventario({
         hoy: fechaDocumento(hoyISO()),
@@ -78,11 +81,15 @@ export function Inventario() {
       }, `inventario-astra-${hoyISO()}.pdf`);
     } finally { setArmando(false); }
   };
+  const nada = <Vacio icono="buscar" titulo={q.trim() ? `No encontré «${q.trim()}»${activos ? " con esos filtros" : ""}` : "No hay nada con esos filtros"} texto={activos ? "Quita los filtros o cambia lo que buscas." : "Prueba con otra palabra."}>
+    {activos > 0 && <button className="btn sec chico" onClick={quitar}>Quitar filtros</button>}
+  </Vacio>;
+
   return (
     <div className="pagina">
       <div className="barra-filtros">
         <div className="campo-buscar"><Icono n="buscar" s={18} /><input id="buscar-inv" type="search" placeholder="Buscar por nombre, código, categoría o cuarto" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar en el inventario" /></div>
-        <div className="fila junto">
+        <div className="fila junto inv-acciones">
           <Segmentado etiqueta="Cómo ver" valor={vista} onCambio={setVista} opciones={[{ v: "tienda", l: <><Icono n="tienda" s={16} />Tienda</> }, { v: "lista", l: <><Icono n="lista" s={16} />Lista</> }]} />
           <button className="btn sec" onClick={() => void exportar()} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando…" : "PDF"}</button>
           {esStaff && <Link className="btn sec" href="/ajustes#importar"><Icono n="descargar" s={18} />Importar</Link>}
@@ -94,29 +101,28 @@ export function Inventario() {
       </div>
 
       <div id="filtros-inv" className={`filtros${verFiltros ? " abiertos" : ""}`}>
-        <Chips rotulo="Cuánto queda" valor={estado} onCambio={(v) => setEstado(estado === v ? "" : v)} opciones={[
-          { v: "agotado", l: "Agotado", ayuda: "No queda ninguno", n: contar((p) => api.estado(p) === "agotado"), tono: "alerta" }, { v: "bajo", l: "Poco", ayuda: "Queda menos del mínimo que definiste", n: contar((p) => api.estado(p) === "bajo") }, { v: "ok", l: "Bien", ayuda: "Hay suficiente", n: contar((p) => api.estado(p) === "ok") }]} />
-        <Chips rotulo="Qué clase de cosa es" valor={tipo} onCambio={(v) => setTipo(tipo === v ? "" : v)} opciones={(Object.keys(TIPOS) as TipoBien[]).map((k) => ({ v: k, l: TIPOS[k], ayuda: AYUDA_TIPO[k] }))} />
-        <Chips rotulo="De qué área" valor={rama} onCambio={(v) => setRama(rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} />
-        {vista === "tienda" && <div className="chips-fila"><span className="rotulo">Ordenar</span><select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar" className="filtro-cat">
-          {(Object.keys(ORDEN) as Orden[]).map((k) => <option key={k} value={k}>{ORDEN[k]}</option>)}
-        </select></div>}
-        <div className="chips-fila"><span className="rotulo">Categoría</span><div className="filtro-cat"><Elegir etiqueta="Categoría" vacia="Todas las categorías" flota limpiar valor={cat} onCambio={setCat} opciones={cats.map((c) => ({ v: c, l: c, s: [...new Set(api.subcategorias.filter((s) => s.categoria === c).map((s) => s.nombre))].join(", ") }))} /></div></div>
+        <Filtro rotulo="Cuánto queda" todas="Todo" valor={estado} onCambio={setEstado} opciones={[
+          { v: "ok", l: "Bien", ayuda: "Hay suficiente" }, { v: "bajo", l: "Poco", ayuda: "Menos del mínimo que definiste" }, { v: "agotado", l: "Agotado", ayuda: "No queda ninguno" }].map((o) => ({ ...o, v: o.v as EstadoStock, n: contar("estado", o.v) }))} />
+        <Filtro rotulo="Clase" todas="Todas" valor={tipo} onCambio={setTipo} opciones={(Object.keys(TIPOS) as TipoBien[]).map((k) => ({ v: k, l: TIPOS[k], ayuda: AYUDA_TIPO[k], n: contar("tipo", k) }))} />
+        <Filtro rotulo="Categoría" todas="Todas" valor={cat} onCambio={setCat} opciones={cats.map((c) => ({ v: c, l: c, n: contar("cat", c) }))} />
+        <Filtro rotulo="Área" todas="Todas" valor={rama} onCambio={setRama} opciones={[...api.ramas.filter((r) => r.activa).sort((a, b) => Number(a.codigo === "GEN") - Number(b.codigo === "GEN") || a.nombre.localeCompare(b.nombre, "es")).map((r) => ({ v: r.codigo, l: r.nombre, n: contar("rama", r.codigo) })), ...(api.productos.some((p) => p.activo && !p.rama) ? [{ v: SIN_AREA, l: "Sin área", ayuda: "Ponla en la ficha de cada producto", n: contar("rama", SIN_AREA) }] : [])]} />
+        <Filtro rotulo="Ordenar" valor={orden} onCambio={(v) => { if (v) setOrden(v); }} opciones={(Object.keys(ORDEN) as Orden[]).map((k) => ({ v: k, l: ORDEN[k] }))} />
+        {activos > 0 && <button type="button" className="filtro-quitar" onClick={quitar}><Icono n="cerrar" s={16} />Quitar filtros</button>}
       </div>
 
       <Parecido q={q} hay={parecido} />
       {vista === "tienda" ? (
-        lista.length === 0 ? <section className="tarjeta"><Vacio icono="buscar" titulo={q.trim() ? `No encontré «${q.trim()}»` : "No hay nada con ese filtro"} texto="Quita algún filtro o cambia lo que buscas." /></section> : <>
+        lista.length === 0 ? <section className="tarjeta">{nada}</section> : <>
           <RejillaProductos items={tarjetas} onAbrir={(c) => ir(`/inventario?p=${encodeURIComponent(c)}`)} onUbicar={(id) => { const m = api.mueble.get(id); if (m) ir(`/plano/${m.ambiente}?m=${id}`); }} />
           <p className="sub pie-tabla">{plural(lista.length, "producto", "productos")}</p>
         </>
       ) : <section className="tarjeta sin-relleno">
-        {lista.length === 0 ? <Vacio icono="buscar" titulo={q.trim() ? `No encontré «${q.trim()}»` : "No hay nada con ese filtro"} texto="Quita algún filtro o cambia lo que buscas." /> : (
+        {lista.length === 0 ? nada : (
           <div className="tabla-envoltura">
             <table className="tabla tabla-inv">
               <thead><tr><th>Producto</th><th>Dónde</th><th className="num-col">Hay</th><th>Estado</th><th /></tr></thead>
               <tbody>
-                {lista.map((p) => {
+                {tarjetas.map(({ p }) => {
                   const est = api.estado(p), filas = api.stockDeProducto.get(p.codigo) ?? [], act = api.activosDeProducto.get(p.codigo) ?? [];
                   const donde = p.tipo_bien === "activo" ? (act[0] ? api.lugarTexto(act[0].mueble_id) : "—") : filas[0] ? api.lugarTexto(filas[0].mueble_id, filas[0].lado, filas[0].nivel, filas[0].posicion, filas[0].caja_id) : "Sin lugar";
                   const mas = (p.tipo_bien === "activo" ? act.length : filas.length) - 1;
