@@ -32,6 +32,8 @@ export function FormClave({ primera = false }: { primera?: boolean }) {
         return "No se pudo guardar. Sal, vuelve a entrar y prueba de nuevo.";
       }
       setGuardada(true);
+      // si alguien más tenía la anterior, queda afuera: se cierra en los demás aparatos
+      await auth.signOut({ scope: "others" }).catch(() => null);
     }
     const { data } = await auth.getClaims();
     if (!data?.claims.app_metadata?.clave_temporal) return "";
@@ -46,7 +48,7 @@ export function FormClave({ primera = false }: { primera?: boolean }) {
       <p>{primera ? "La clave que te dieron era solo para esta primera vez. Desde ahora entras con la tuya." : "La usarás para entrar al inventario de ASTRA."}</p>
       <label>Contraseña nueva<input type="password" autoComplete="new-password" required minLength={8} value={a} onChange={(e) => setA(e.target.value)} /></label>
       <label>Repítela<input type="password" autoComplete="new-password" required minLength={8} value={b} onChange={(e) => setB(e.target.value)} /></label>
-      <p className="clave-pista">Mínimo 8 caracteres, con letras y números.</p>
+      <p className="clave-pista">Mínimo 8 caracteres, con letras y números. Se cierra la sesión en tus otros aparatos.</p>
       {error && <p role="alert" className="clave-error">{error}</p>}
       <button type="submit" disabled={cargando}>{cargando ? "Guardando…" : "Guardar y entrar"}</button>
     </form>
