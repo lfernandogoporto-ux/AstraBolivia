@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { Red_Hat_Text, Saira } from "next/font/google";
 import "./globals.css";
 
@@ -27,7 +28,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// Cada página se arma al pedirla: así lleva el nonce de esa visita (una página guardada de antemano no lo tendría).
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
   return (
     <html lang="es" className={`${saira.variable} ${redHat.variable}`}>
       <body>{children}</body>
