@@ -202,7 +202,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         q<Aviso>("avisos", (x) => x.order("id", { ascending: false }).limit(120)), q<Kit>("kits", (x) => x.order("nombre")),
         q<KitItem>("kit_items"), q<MovimientoCaja>("movimientos_caja", (x) => x.order("id", { ascending: false }).limit(150)),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        sb.rpc("personas_con_pin").then((r: any) => (r.data ?? []) as string[]),
+        sb.rpc("personas_con_pin").then((r: any) => (Array.isArray(r.data) ? r.data : []) as string[]),
         q<Reserva>("reservas", (x) => x.gte("fecha", new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10)).order("fecha")),
         q<ReservaItem>("reserva_items"),
         q<Compra>("compras", (x) => x.gte("creado_en", new Date(Date.now() - 400 * 86400000).toISOString()).order("creado_en", { ascending: false }).limit(2000)),
@@ -224,7 +224,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
       const miRol = personas.find((p) => p.user_id === uid)?.rol;
       if (miRol === "mentor" || miRol === "consulta") {
         const r = await sb.rpc("material_afuera");
-        if (!r.error) afuera = (r.data ?? []) as Afuera[];
+        if (!r.error && Array.isArray(r.data)) afuera = r.data as Afuera[];
       }
       setE({ ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos,
         movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: new Set(pines), afuera, reservas, reservaItems, compras });

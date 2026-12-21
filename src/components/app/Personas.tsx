@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { ROLES, type Persona, type Rol } from "@/lib/tipos";
 import { crearTablet } from "@/app/(app)/personas/acciones";
 import { Icono } from "./iconos";
-import { Avatar, Campo, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso } from "./ui";
+import { Avatar, Campo, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso, useRevisar } from "./ui";
 import { buscar } from "@/lib/buscar";
 import { Parecido } from "./Elegir";
 
@@ -85,6 +85,11 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
 
   const soyYo = !!persona && persona.id === api.yo?.id; // nadie se quita a sí mismo el rol: se quedaría sin poder entrar a arreglarlo
   const correoBien = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo.trim());
+  const { error, intentar } = useRevisar({
+    nombre: f.nombre.trim().length < 2 && "Escribe el nombre completo.",
+    correo: correo.trim() ? !correoBien && "Revisa el correo: le falta la @ o el final, como .com." : !persona && "Escribe su correo: con él entra al inventario.",
+    pin: pin !== "" && pin.length !== 4 && "El PIN tiene que ser de 4 números.",
+  });
   const guardar = async () => {
     // solo administradores y directivos autorizan: si cambia de rol, se apaga
     const puede_autorizar = (f.rol === "admin" || f.rol === "directivo") && f.puede_autorizar;
@@ -114,9 +119,9 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
   const linkMsg = `Hola ${f.nombre.split(" ")[0]}, ya estás en el inventario de ASTRA. Entra a ${typeof window !== "undefined" ? window.location.origin : ""}/entrar, toca “Olvidé mi contraseña”, escribe ${correo || "tu correo"} y crea tu clave desde el link que te llega.`;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={persona ? persona.nombre : "Invitar persona"} sub={persona?.codigo ?? undefined}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando || f.nombre.trim().length < 2 || (persona ? !!correo.trim() && !correoBien : !correoBien) || (pin !== "" && pin.length !== 4)} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
-      <Campo etiqueta="Nombre completo"><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!persona} /></Campo>
-      <Campo etiqueta="Correo" ayuda={persona?.user_id ? "Ya tiene cuenta." : "Con este correo se une a su ficha al entrar por primera vez."}><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.com" /></Campo>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} aria-busy={guardando} onClick={intentar(guardar)}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      <Campo etiqueta="Nombre completo" error={error("nombre")}><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!persona} /></Campo>
+      <Campo etiqueta="Correo" error={error("correo")} ayuda={persona?.user_id ? "Ya tiene cuenta." : "Con este correo se une a su ficha al entrar por primera vez."}><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@correo.com" /></Campo>
       <Campo etiqueta="Teléfono (opcional)"><input type="text" value={tel} onChange={(e) => setTel(e.target.value)} /></Campo>
       <Campo etiqueta="Qué puede hacer" ayuda={soyYo ? "Tu propio rol lo tiene que cambiar otro administrador." : EXPLICA[f.rol]}>{soyYo ? <b>{ROLES[f.rol]}</b> : <Chips etiqueta="Rol" valor={f.rol} onCambio={(v) => poner("rol", v)} opciones={(Object.keys(ROLES) as Rol[]).map((r) => ({ v: r, l: ROLES[r] }))} />}</Campo>
       {(f.rol === "directivo" || f.rol === "admin") && <label className="interruptor"><input type="checkbox" checked={f.puede_autorizar} onChange={(e) => poner("puede_autorizar", e.target.checked)} /><span>Puede autorizar bajas y préstamos externos</span></label>}
@@ -129,7 +134,7 @@ function FormPersona({ persona, onCerrar }: { persona?: Persona; onCerrar: () =>
           </div>
         </Campo>
       )}
-      <Campo etiqueta="PIN de la tablet (4 números)" ayuda={api.conPin.has(persona?.id ?? "") ? "Ya tiene PIN. Escribe uno nuevo solo si quieres cambiarlo." : "Con el PIN registra lo que saca en la tablet del cuarto."}><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" /></Campo>
+      <Campo etiqueta="PIN de la tablet (4 números)" error={error("pin")} ayuda={api.conPin.has(persona?.id ?? "") ? "Ya tiene PIN. Escribe uno nuevo solo si quieres cambiarlo." : "Con el PIN registra lo que saca en la tablet del cuarto."}><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" /></Campo>
       {persona && !soyYo && <label className="interruptor"><input type="checkbox" checked={!f.activo} onChange={(e) => poner("activo", !e.target.checked)} /><span>Ya no trabaja con ASTRA (se desactiva, la historia queda)</span></label>}
       {!persona && correoBien && <div className="tarjeta-int" style={{ display: "grid" }}><b>Mensaje para mandarle</b><p className="sub" style={{ margin: "4px 0 8px" }}>{linkMsg}</p><button className="btn sec chico" onClick={() => { void navigator.clipboard.writeText(linkMsg); aviso("Mensaje copiado."); }}><Icono n="copiar" s={16} />Copiar</button></div>}
     </Hoja>
@@ -150,7 +155,7 @@ function FormTablet({ onCerrar }: { onCerrar: () => void }) {
   };
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Nueva tablet" sub="Se queda fija en un cuarto"
-      pie={res ? <button className="btn" onClick={onCerrar}>Listo, ya la anoté</button> : <><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={env} onClick={() => void crear()}>{env ? "Creando…" : "Crear tablet"}</button></>}>
+      pie={res ? <button className="btn" onClick={onCerrar}>Listo, ya la anoté</button> : <><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={env} aria-busy={env} onClick={() => void crear()}>{env ? "Creando…" : "Crear tablet"}</button></>}>
       {res ? (
         <div className="pila">
           <p style={{ margin: 0 }}>La cuenta está lista. <b>Anota estos datos ahora: la clave no se vuelve a mostrar.</b></p>

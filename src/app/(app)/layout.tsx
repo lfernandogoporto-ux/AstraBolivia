@@ -8,7 +8,7 @@ export default function LayoutApp({ children }: { children: React.ReactNode }) {
   return (
     <>
     <FondoEspacio />
-    <Suspense fallback={<div className="app-cargando" aria-busy="true">Cargando…</div>}>
+    <Suspense fallback={<div className="app-cargando" aria-busy="true"><span className="cargador" aria-hidden="true" /><span>Abriendo el inventario…</span></div>}>
       <Marco>{children}</Marco>
     </Suspense>
     </>

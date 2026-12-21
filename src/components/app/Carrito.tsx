@@ -6,7 +6,7 @@ import { useDatos } from "@/lib/datos";
 import { llamar } from "@/lib/acciones";
 import { hoyISO, plural, sumarDias } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
-import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, useAviso } from "./ui";
+import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, useAviso, useRevisar } from "./ui";
 import { SelectorPersona } from "./Operar";
 import { FormReserva } from "./Reservas";
 
@@ -71,7 +71,8 @@ function HojaCarrito({ onCerrar }: { onCerrar: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [reservar, setReservar] = useState(false);
   const faltan = lista.filter((x) => api.enCasa(x.p!) < x.n);
-  const listo = lista.length > 0 && faltan.length === 0 && nombre.trim().length > 1;
+  const listo = lista.length > 0 && faltan.length === 0;
+  const { error, intentar } = useRevisar({ quien: nombre.trim().length < 2 && "Elige para quién es o escribe la actividad." });
 
   const sacar = async () => {
     setEnviando(true);
@@ -91,7 +92,7 @@ function HojaCarrito({ onCerrar }: { onCerrar: () => void }) {
     <Hoja abierta onCerrar={onCerrar} titulo="Carrito" sub={lista.length ? `${plural(lista.length, "producto", "productos")} para sacar juntos` : "Vacío"} ancha
       pie={lista.length ? <>
         <button className="btn sec" onClick={() => setReservar(true)}><Icono n="calendario" s={18} />Apartar para un curso</button>
-        <button className="btn" disabled={!listo || enviando} onClick={() => void sacar()}>{enviando ? "Registrando…" : "Sacar todo ahora"}</button>
+        <button className="btn" disabled={!listo || enviando} aria-busy={enviando} onClick={intentar(sacar)}>{enviando ? "Registrando…" : "Sacar todo ahora"}</button>
       </> : undefined}>
       {lista.length === 0 ? <p className="sub">Agrega cosas desde la tienda con el botón del carrito.</p> : (
         <>
@@ -111,7 +112,7 @@ function HojaCarrito({ onCerrar }: { onCerrar: () => void }) {
             })}
           </div>
           <button type="button" className="btn fantasma chico" style={{ justifySelf: "start" }} onClick={c.vaciar}>Vaciar carrito</button>
-          <Campo etiqueta="Para quién o qué actividad">
+          <Campo etiqueta="Para quién o qué actividad" error={error("quien")}>
             {esMentor ? <div className="fila junto"><Avatar nombre={api.yo!.nombre} tam={30} /><b>{api.yo!.nombre}</b></div>
               : <SelectorPersona valor={persona} onCambio={setPersona} texto={nombre} onTexto={setNombre} />}
           </Campo>

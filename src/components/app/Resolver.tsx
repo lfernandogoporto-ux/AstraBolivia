@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useDatos } from "@/lib/datos";
-import { Vacio } from "./ui";
+import { Esqueleto, Vacio } from "./ui";
 import { buscar } from "@/lib/buscar";
 
 /** Lo que pasa al escanear una etiqueta QR: lleva directo a la ficha del producto, equipo, caja o mueble. */
@@ -30,5 +30,5 @@ export function Resolver({ codigo }: { codigo: string }) {
     ];
     return buscar(todo, codigo, (x) => [x.cod, x.l]).lista.slice(0, 6);
   }, [nada, api, codigo]);
-  return nada ? <div className="pagina"><Vacio icono="buscar" titulo={`No encontré “${codigo}”`} texto="Revisa que el código esté bien escrito. También puede ser de algo que ya se dio de baja.">{parecidos.length > 0 && <div className="parecidos-cod"><b>¿Buscabas alguno de estos?</b>{parecidos.map((x) => <Link key={x.cod} className="btn sec chico" href={`/q/${encodeURIComponent(x.cod)}`}>{x.l} · {x.cod}</Link>)}</div>}<Link className="btn" href="/inventario">Ir al inventario</Link></Vacio></div> : <div className="pagina"><p className="sub">Buscando {codigo}…</p></div>;
+  return nada ? <div className="pagina"><Vacio icono="buscar" titulo={`No encontré “${codigo}”`} texto="Revisa que el código esté bien escrito. También puede ser de algo que ya se dio de baja.">{parecidos.length > 0 && <div className="parecidos-cod"><b>¿Buscabas alguno de estos?</b>{parecidos.map((x) => <Link key={x.cod} className="btn sec chico" href={`/q/${encodeURIComponent(x.cod)}`}>{x.l} · {x.cod}</Link>)}</div>}<Link className="btn" href="/inventario">Ir al inventario</Link></Vacio></div> : <div className="pagina pila" aria-busy="true"><p className="sub">Buscando {codigo}…</p><Esqueleto filas={2} /></div>;
 }

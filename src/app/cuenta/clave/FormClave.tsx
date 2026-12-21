@@ -18,7 +18,7 @@ export function FormClave() {
     router.replace("/inicio"); router.refresh();
   }
   return (
-    <form onSubmit={guardar} className="clave-form">
+    <form onSubmit={guardar} className="clave-form" noValidate>
       <h1>Crea tu contraseña</h1>
       <p>La usarás para entrar al inventario de ASTRA.</p>
       <label>Contraseña nueva<input type="password" autoComplete="new-password" required minLength={8} value={a} onChange={(e) => setA(e.target.value)} /></label>

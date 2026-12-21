@@ -7,7 +7,7 @@ import type { Kit } from "@/lib/tipos";
 import { plural } from "@/lib/util";
 import { Icono } from "./iconos";
 import { IconoProducto } from "./iconos";
-import { Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Vacio, useAviso } from "./ui";
+import { Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Vacio, useAviso, useRevisar } from "./ui";
 import { useOperar } from "./Operar";
 import { Elegir } from "./Elegir";
 
@@ -50,6 +50,7 @@ function FormKit({ kit, onCerrar }: { kit?: Kit; onCerrar: () => void }) {
   const [nombre, setNombre] = useState(kit?.nombre ?? ""); const [desc, setDesc] = useState(kit?.descripcion ?? ""); const [rama, setRama] = useState(kit?.rama ?? "");
   const [items, setItems] = useState<{ producto: string; cantidad: number }[]>(kit ? api.kitItems.filter((i) => i.kit_id === kit.id).map((i) => ({ producto: i.producto, cantidad: i.cantidad })) : []);
   const [guardando, setGuardando] = useState(false);
+  const { error, intentar } = useRevisar({ nombre: nombre.trim().length < 2 && "Escribe el nombre del kit.", items: !items.length && "Agrega al menos un producto al kit." });
   const guardar = async () => { setGuardando(true); try { await mandar(); } finally { setGuardando(false); } };
   const mandar = async () => {
     let id = kit?.id;
@@ -60,11 +61,11 @@ function FormKit({ kit, onCerrar }: { kit?: Kit; onCerrar: () => void }) {
   };
   const quitar = async () => { if (!kit) return; await borrar("kit_items", { kit_id: kit.id }); const r = await borrar("kits", { id: kit.id }); if (!r.ok) return aviso(r.error, { tono: "error" }); aviso("Kit borrado."); await recargar(); onCerrar(); };
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={kit ? "Editar kit" : "Kit nuevo"} pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando || nombre.trim().length < 2 || !items.length} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
-      <Campo etiqueta="Nombre"><input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Taller de cohetes" autoFocus /></Campo>
+    <Hoja abierta onCerrar={onCerrar} titulo={kit ? "Editar kit" : "Kit nuevo"} pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} aria-busy={guardando} onClick={intentar(guardar)}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      <Campo etiqueta="Nombre" error={error("nombre")}><input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Taller de cohetes" autoFocus /></Campo>
       <Campo etiqueta="Para qué sirve"><input type="text" value={desc} onChange={(e) => setDesc(e.target.value)} /></Campo>
       <Campo etiqueta="Área"><Chips etiqueta="Área" valor={rama} onCambio={(v) => setRama(rama === v ? "" : v)} opciones={api.ramas.filter((r) => r.activa).map((r) => ({ v: r.codigo, l: r.nombre }))} /></Campo>
-      <Campo etiqueta="Qué lleva">
+      <Campo etiqueta="Qué lleva" error={error("items")}>
         <div className="pila" style={{ gap: 8 }}>
           {items.map((i, n) => { const p = api.producto.get(i.producto); return (
             <div key={i.producto} className="fila junto" style={{ flexWrap: "nowrap" }}><span style={{ flex: 1, fontWeight: 600 }}>{p?.nombre}</span><div style={{ width: 150 }}><Cantidad valor={i.cantidad} onCambio={(v) => setItems(items.map((x, j) => (j === n ? { ...x, cantidad: v } : x)))} /></div><button className="btn-icono" aria-label="Quitar" onClick={() => setItems(items.filter((_, j) => j !== n))}><Icono n="cerrar" s={18} /></button></div>); })}

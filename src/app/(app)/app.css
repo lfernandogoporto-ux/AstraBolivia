@@ -1271,3 +1271,32 @@ body:has(.fondo-espacio.claro) .sala .m-zona { border-color: #b09a00; }
   .tabla-hist td[data-l] { grid-row: 3; color: var(--suave); font-size: 13.5px; }
   .tabla-hist td[data-l]::before { content: attr(data-l) " "; }
 }
+
+/* ---------- formularios: qué falta y "guardando" ---------- */
+/* El campo con problema se marca en rojo y dice qué falta; useRevisar lleva hasta él. */
+.campo-grupo.con-error > label { color: var(--senal-txt); }
+.campo-grupo > .campo-error { display: flex; align-items: flex-start; gap: 6px; color: var(--senal-txt); font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.campo-error svg { flex: none; margin-top: 1px; }
+:is(.app, .hoja-fondo, .kiosco) [aria-invalid="true"], .con-error .elegir-campo input { border-color: var(--senal) !important; box-shadow: 0 0 0 3px rgba(224, 17, 95, .16) !important; }
+.con-error > div:has(> :is(.lugares, .chips, .colores, .pila)) { border-radius: 14px; box-shadow: 0 0 0 2px rgba(224, 17, 95, .45); padding: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .campo-grupo > .campo-error { animation: error-entra 200ms var(--fuera) both; }
+  .campo-grupo.sacude { animation: sacude 340ms ease; }
+}
+@keyframes error-entra { from { opacity: 0; transform: translateY(-4px); } }
+/* Mientras guarda: el botón muestra una rueda y no se apaga del todo (se sigue leyendo). */
+.btn[aria-busy="true"], .mantener[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]:disabled { opacity: .8; }
+.btn[aria-busy="true"]::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: gira 700ms linear infinite; }
+@keyframes gira { to { rotate: 360deg; } }
+
+/* ---------- cuando algo falla o carga ---------- */
+.falla { max-width: 560px; margin: clamp(20px, 6vh, 60px) auto; display: grid; justify-items: start; gap: 12px; padding: 28px; }
+.falla h2 { font-size: 24px; }
+.falla .sub { margin: 0; font-size: 15px; line-height: 1.5; }
+.falla .fila { margin-top: 6px; }
+.falla-ico { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--alerta-fondo); color: var(--senal); }
+body:has(.fondo-espacio.oscuro) .falla-ico { background: rgba(224, 17, 95, .18); color: #ff8ab3; }
+.app-cargando { gap: 14px; align-content: center; font-weight: 600; }
+.cargador { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(47, 107, 255, .25); border-top-color: var(--orbita); animation: gira 800ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cargador, .btn[aria-busy="true"]::before { animation-duration: 2.4s; } }
