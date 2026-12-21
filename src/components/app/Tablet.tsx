@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useDatos } from "@/lib/datos";
+import { actualizar, usePwa } from "@/lib/pwa";
 import { llamar, salir } from "@/lib/acciones";
 import type { Persona, Producto } from "@/lib/tipos";
 import { diasEntre, fechaCorta, hoyISO, sumarDias, unidades } from "@/lib/util";
@@ -16,9 +17,18 @@ interface Sesion { persona: Persona; pin: string }
 const INACTIVO_MS = 60_000;
 
 export function Tablet() {
-  const { api } = useDatos();
+  const { api, enLinea } = useDatos();
   const [ses, setSes] = useState<Sesion | null>(null);
   const [aviso, setAviso] = useState<{ t: string; ok: boolean } | null>(null);
+  // La tablet está sola en la pared: si hay versión nueva se actualiza cuando nadie la usa, y no apaga la pantalla.
+  const { nueva } = usePwa();
+  useEffect(() => { if (nueva && !ses) actualizar(); }, [nueva, ses]);
+  useEffect(() => {
+    let luz: WakeLockSentinel | null = null, fuera = false;
+    const prender = () => { if (document.visibilityState === "visible") void navigator.wakeLock?.request("screen").then((l) => { if (fuera) void l.release(); else luz = l; }).catch(() => null); };
+    prender(); document.addEventListener("visibilitychange", prender);
+    return () => { fuera = true; document.removeEventListener("visibilitychange", prender); void luz?.release().catch(() => null); };
+  }, []);
   const t = api.tablet;
   const amb = t ? api.ambiente.get(t.ambiente) : undefined;
 
@@ -29,6 +39,7 @@ export function Tablet() {
       <header className="kiosco-cab">
         <Image src="/logo-astra.webp" alt="ASTRA" width={36} height={38} />
         <div><b>{amb.nombre}</b><span>{t.nombre}</span></div>
+        {!enLinea && <span className="estado-red"><Icono n="sinred" s={15} />Sin internet</span>}
         <Reloj />
         {ses && <button className="kiosco-salir" onClick={() => setSes(null)}><Icono n="salir" s={20} />Terminé</button>}
       </header>

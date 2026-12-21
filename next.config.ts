@@ -16,6 +16,10 @@ const cabeceras = [
 ];
 
 const nextConfig: NextConfig = {
+  // Cambia en cada publicación: así la app instalada sabe que hay una versión nueva (src/app/sw.js).
+  env: { VERSION_APP: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? String(Date.now()) },
+  // Las pantallas no traen datos (llegan aparte): lo ya bajado sirve por una hora y cambiar de pantalla es instantáneo.
+  experimental: { staleTimes: { dynamic: 3600, static: 3600 } },
   // Sin páginas armadas de antemano: cada una lleva el nonce de su visita (ver src/lib/seguridad.ts).
   poweredByHeader: false,
   devIndicators: false, // el botón de Next tapaba el título en el celular

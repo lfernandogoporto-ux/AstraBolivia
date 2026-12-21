@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useIr } from "@/lib/ir";
 import { useDatos } from "@/lib/datos";
 import { actualizar } from "@/lib/acciones";
 import { anguloSilla, geoDe, type CuartoGeo } from "@/lib/plano";
@@ -20,7 +21,7 @@ import { FichaProducto } from "./Inventario";
 export function Cuarto({ letra }: { letra: string }) {
   const { api, recargar } = useDatos();
   const aviso = useAviso();
-  const router = useRouter();
+  const { cambiar } = useIr();
   const sp = useSearchParams();
   const geo = geoDe(letra);
   const amb = api.ambiente.get(letra);
@@ -35,10 +36,10 @@ export function Cuarto({ letra }: { letra: string }) {
   const ar = geo?.ar ?? 1.4;
   const resp = api.cuartos.filter((c) => c.ambiente === letra).map((c) => ({ p: api.persona.get(c.persona_id), cargo: c.cargo })).filter((x) => x.p);
 
-  useEffect(() => { if (sp.get("c") && !selId) { const c = api.caja.get(sp.get("c")!); if (c) router.replace(`/plano/${letra}?m=${c.mueble_id}&c=${c.id}`); } }, [sp, selId, api, letra, router]);
+  useEffect(() => { if (sp.get("c") && !selId) { const c = api.caja.get(sp.get("c")!); if (c) cambiar(`/plano/${letra}?m=${c.mueble_id}&c=${c.id}`); } }, [sp, selId, api, letra, cambiar]);
 
   if (!amb) return <div className="pagina"><Vacio icono="plano" titulo="Ese cuarto no existe"><Link className="btn" href="/plano">Volver al plano</Link></Vacio></div>;
-  const abrir = (m: Mueble) => { router.replace(`/plano/${letra}?m=${m.id}`, { scroll: false }); };
+  const abrir = (m: Mueble) => { cambiar(`/plano/${letra}?m=${m.id}`); };
   const ubicar = (id: string) => { const m = api.mueble.get(id); if (!m) return; abrir(m); document.querySelector(".sala-tarjeta")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
   const mesas = muebles.filter((m) => m.tipo === "mesa");
   const mover = async (id: string, x: number, y: number) => { const r = await actualizar("muebles", { x, y }, { id }); if (!r.ok) aviso(r.error, { tono: "error" }); else await recargar(); };
@@ -69,11 +70,11 @@ export function Cuarto({ letra }: { letra: string }) {
         </div>
       </section>
 
-      {!diseno && <VitrinaCuarto letra={letra} nombre={amb.nombre} onAbrir={setFicha} onUbicar={ubicar} onCaja={(m, c) => router.replace(`/plano/${letra}?m=${m}&c=${c}`, { scroll: false })} />}
+      {!diseno && <VitrinaCuarto letra={letra} nombre={amb.nombre} onAbrir={setFicha} onUbicar={ubicar} onCaja={(m, c) => cambiar(`/plano/${letra}?m=${m}&c=${c}`)} />}
       {ficha && <FichaProducto codigo={ficha} onCerrar={() => setFicha(null)} />}
 
-      {sel && !diseno && <MuebleHoja mueble={sel} cajaId={sp.get("c")} onCerrar={() => router.replace(`/plano/${letra}`, { scroll: false })} />}
-      {sel && diseno && <FormMueble mueble={sel} letra={letra} onCerrar={() => router.replace(`/plano/${letra}`, { scroll: false })} />}
+      {sel && !diseno && <MuebleHoja mueble={sel} cajaId={sp.get("c")} onCerrar={() => cambiar(`/plano/${letra}`)} />}
+      {sel && diseno && <FormMueble mueble={sel} letra={letra} onCerrar={() => cambiar(`/plano/${letra}`)} />}
       {nuevo && <FormMueble letra={letra} onCerrar={() => setNuevo(false)} />}
     </div>
   );

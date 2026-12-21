@@ -79,10 +79,10 @@ function HojaCarrito({ onCerrar }: { onCerrar: () => void }) {
     const r = await llamar<number>("carrito_sacar", {
       p_items: lista.map((x) => ({ producto: x.p!.codigo, cantidad: x.n })), p_para: nombre.trim(),
       p_persona: persona && persona !== "__otra" ? persona : null, p_uso: uso.trim() || null, p_rama: rama || null, p_vuelve: hayQueVuelve ? vuelve : null,
-    });
+    }, { cola: `${plural(lista.length, "cosa", "cosas")} del carrito para ${nombre.trim()}` });
     setEnviando(false);
     if (!r.ok) { aviso(r.error, { tono: "error" }); return; }
-    aviso(`Listo: salieron ${plural(lista.length, "cosa", "cosas")} para ${nombre.trim()}.`);
+    aviso(r.enCola ? "Sin internet: queda guardado y se enviará solo." : `Listo: salieron ${plural(lista.length, "cosa", "cosas")} para ${nombre.trim()}.`, { tono: r.enCola ? "info" : "ok" });
     c.vaciar(); await recargar(); onCerrar();
   };
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+
+import { useIr } from "@/lib/ir";
 import { useDatos } from "@/lib/datos";
 import { buscar, camposProducto } from "@/lib/buscar";
 import { Parecido } from "./Elegir";
@@ -14,7 +15,7 @@ interface Resultado { clave: string; titulo: string; sub: string; ir: string; ic
 
 export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
   const { api } = useDatos();
-  const router = useRouter();
+  const { ir: irA } = useIr();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
@@ -80,7 +81,7 @@ export function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
 
   if (!abierto) return null;
 
-  const ir = (r: Resultado) => { onCerrar(); router.push(r.ir); };
+  const ir = (r: Resultado) => { onCerrar(); irA(r.ir); };
   return (
     <div className="hoja-fondo buscar-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
       <div className="buscar" role="dialog" aria-modal="true" aria-label="Buscar">

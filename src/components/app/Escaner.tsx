@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useIr } from "@/lib/ir";
+import { useDatos } from "@/lib/datos";
+import { destinoDe } from "./Resolver";
 import { Hoja } from "./ui";
 import { Icono } from "./iconos";
 
 /** Lee las etiquetas QR con la cámara. Si no hay cámara o permiso, se escribe el código a mano. */
 export function Escaner({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
-  const router = useRouter();
+  const { ir: irA } = useIr();
+  const { api } = useDatos();
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -16,7 +19,7 @@ export function Escaner({ abierto, onCerrar }: { abierto: boolean; onCerrar: () 
     const m = texto.match(/\/q\/([^/?#\s]+)/);
     const c = decodeURIComponent(m ? m[1]! : texto.trim());
     if (!c) return;
-    onCerrar(); router.push(`/q/${encodeURIComponent(c)}`);
+    onCerrar(); irA(destinoDe(api, c) ?? `/q/${encodeURIComponent(c)}`); // directo a lo que es: más rápido, y también sin internet
   };
 
   useEffect(() => {

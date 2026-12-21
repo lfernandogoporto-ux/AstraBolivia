@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { Red_Hat_Text, Saira } from "next/font/google";
+import { PrenderPwa } from "@/components/PrenderPwa";
 import "./globals.css";
 
 const saira = Saira({
@@ -33,7 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   return (
     <html lang="es" className={`${saira.variable} ${redHat.variable}`}>
-      <body>{children}</body>
+      <body>{children}<PrenderPwa /></body>
     </html>
   );
 }

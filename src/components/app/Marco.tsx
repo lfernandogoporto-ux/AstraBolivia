@@ -3,12 +3,15 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ProveedorDatos, useDatos } from "@/lib/datos";
-import { alCambiarCola, pendientes, salir, vaciarCola } from "@/lib/acciones";
+import { salir, vaciarCola } from "@/lib/acciones";
+import { prepararSinConexion } from "@/lib/pwa";
 import { Icono, type NombreIcono } from "./iconos";
 import { Avatar, ProveedorAvisos, useAviso } from "./ui";
 import { CargaNave } from "./CargaNave";
+import { EstadoRed, useCola, VersionNueva } from "./Conexion";
+import { BotonInstalar } from "./Instalar";
 import { Buscador } from "./Buscador";
 import { Escaner } from "./Escaner";
 import { ProveedorOperar } from "./Operar";
@@ -45,7 +48,7 @@ export function Marco({ children }: { children: ReactNode }) {
 }
 
 function Casco({ children }: { children: ReactNode }) {
-  const { api, cargando, error, enLinea } = useDatos();
+  const { api, cargando, error, enLinea, recargar } = useDatos();
   const ruta = usePathname();
   const aviso = useAviso();
   const router = useRouter();
@@ -55,23 +58,31 @@ function Casco({ children }: { children: ReactNode }) {
   const otroTema = tema === "oscuro" ? "claro" : "oscuro";
   useEffect(() => { if (!mas) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMas(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [mas]);
   const [escaneando, setEscaneando] = useState(false);
-  const cola = useSyncExternalStore(alCambiarCola, pendientes, () => 0);
+  const cola = useCola().espera.length;
 
   useEffect(() => {
     if (error === "Sin sesión") router.replace(`/entrar?siguiente=${encodeURIComponent(ruta)}`);
   }, [error, ruta, router]);
 
+  // Con todo cargado y sin estorbar, se guardan las pantallas de este rol para que abran sin internet.
+  const paraGuardar = cargando || !enLinea || !api.yo ? "" : (api.tablet ? ["/tablet"] : ["/", ...ENLACES.filter((e) => !e.roles || e.roles.includes(api.yo!.rol)).map((e) => e.href), ...api.ambientes.filter((a) => a.activo).map((a) => `/plano/${a.letra}`)]).join(" ");
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => null);
-  }, []);
+    if (!paraGuardar) return;
+    const t = setTimeout(() => prepararSinConexion(paraGuardar.split(" ")), 3000);
+    return () => clearTimeout(t);
+  }, [paraGuardar]);
 
   useEffect(() => {
     if (!enLinea || !cola) return;
-    void vaciarCola().then((r) => {
+    const enviar = () => void vaciarCola().then((r) => {
       if (r.enviados) aviso(r.enviados === 1 ? "Se envió 1 movimiento que esperaba internet." : `Se enviaron ${r.enviados} movimientos que esperaban internet.`);
-      r.rechazados.forEach((t) => aviso(`No se pudo registrar: ${t}`, { tono: "error" }));
+      if (r.enviados) void recargar();
+      if (r.rechazados.length) aviso(r.rechazados.length === 1 ? `No se pudo registrar: ${r.rechazados[0]}. Mira por qué arriba.` : `${r.rechazados.length} movimientos no se pudieron registrar. Mira por qué arriba.`, { tono: "error" });
     });
-  }, [enLinea, cola, aviso]);
+    enviar();
+    const i = setInterval(enviar, 15000); // si se corta a medio enviar, insiste
+    return () => clearInterval(i);
+  }, [enLinea, cola, aviso, recargar]);
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -128,7 +139,7 @@ function Casco({ children }: { children: ReactNode }) {
             const activo = ruta === e.href || ruta.startsWith(e.href + "/");
             const n = contadores[e.href] ?? 0;
             return (
-              <Link key={e.href} href={e.href} aria-current={activo ? "page" : undefined}>
+              <Link key={e.href} href={e.href} prefetch aria-current={activo ? "page" : undefined}>
                 <Icono n={e.icono} s={22} />
                 <span>{e.texto}</span>
                 {n > 0 && <span className="contador">{n > 99 ? "99+" : n}</span>}
@@ -147,14 +158,14 @@ function Casco({ children }: { children: ReactNode }) {
         <header className="cabecera">
           <h1>{titulo}{api.yo && <small>{ROLES[api.yo.rol]}</small>}</h1>
           <div className="acciones">
-            {!enLinea && <span className="estado-red"><Icono n="sinred" s={15} />Sin internet{cola > 0 ? ` · ${cola} en espera` : ""}</span>}
-            {enLinea && cola > 0 && <span className="estado-red">Enviando {cola}…</span>}
+            <EstadoRed />
             <Campana />
             <button type="button" className="btn-icono tema-boton" onClick={() => ponerTema(otroTema)} aria-label={tema === "oscuro" ? "Cambiar a fondo claro" : "Cambiar a fondo oscuro"} title={tema === "oscuro" ? "Fondo claro" : "Fondo oscuro"}><Icono n={tema === "oscuro" ? "sol" : "luna"} s={22} /></button>
             <button type="button" className="btn-icono" onClick={() => setEscaneando(true)} aria-label="Escanear etiqueta QR"><Icono n="etiquetas" s={22} /></button>
             <button type="button" className="buscador-boton" onClick={() => setBuscando(true)} aria-label="Buscar"><Icono n="buscar" s={18} /><span>¿Qué buscas?</span><kbd>Ctrl K</kbd></button>
           </div>
         </header>
+        <VersionNueva />
         {cargando && <div className="pagina" aria-busy="true"><CargaNave /></div>}
         <main id="contenido" tabIndex={-1} hidden={cargando} style={{ display: cargando ? "none" : "contents" }}>{children}</main>
       </div>
@@ -164,9 +175,10 @@ function Casco({ children }: { children: ReactNode }) {
             <span className="hoja-asa" aria-hidden="true" />
             {api.yo && <div className="menu-mas-yo"><Avatar nombre={api.yo.nombre} tam={44} /><div><b>{api.yo.nombre}</b><small>{ROLES[api.yo.rol]}</small></div></div>}
             <nav className="menu-mas-enlaces">
-              {enlaces.slice(4).map((e) => <Link key={e.href} href={e.href} onClick={() => setMas(false)} aria-current={ruta.startsWith(e.href) ? "page" : undefined}><Icono n={e.icono} s={22} /><span>{e.texto}</span>{(contadores[e.href] ?? 0) > 0 && <b className="contador">{contadores[e.href]}</b>}</Link>)}
+              {enlaces.slice(4).map((e) => <Link key={e.href} href={e.href} prefetch onClick={() => setMas(false)} aria-current={ruta.startsWith(e.href) ? "page" : undefined}><Icono n={e.icono} s={22} /><span>{e.texto}</span>{(contadores[e.href] ?? 0) > 0 && <b className="contador">{contadores[e.href]}</b>}</Link>)}
               <Link href="/cuenta/clave" onClick={() => setMas(false)}><Icono n="candado" s={22} /><span>Cambiar contraseña</span></Link>
               <button type="button" onClick={() => ponerTema(otroTema)}><Icono n={tema === "oscuro" ? "sol" : "luna"} s={22} /><span>{tema === "oscuro" ? "Fondo claro" : "Fondo oscuro"}</span></button>
+              <BotonInstalar alTocar={() => setMas(false)}><Icono n="descargar" s={22} /><span>Instalar la app</span></BotonInstalar>
             </nav>
             <button type="button" className="btn sec menu-mas-salir" onClick={() => void salir()}><Icono n="salir" s={20} />Salir</button>
           </div>

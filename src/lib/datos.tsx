@@ -3,7 +3,9 @@
 // Todo el inventario en memoria (son unos cientos de filas) y al día con la base en tiempo real.
 // La seguridad no depende de esto: cada consulta pasa por las reglas de la base (RLS).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createClient } from "./supabase/client";
+import { fijarUsuario } from "./acciones";
 import type {
   Activo, Ambiente, Aviso, Caja, Compra, Costo, Cuarto, Kit, KitItem, Movimiento, MovimientoCaja, Mueble, Persona, Prestamo,
   Producto, Rama, Reserva, ReservaItem, Rol, Stock, Subcategoria, Tablet,
@@ -158,7 +160,7 @@ function crearApi(e: Estado, yo: Persona | null) {
 }
 
 export type Api = ReturnType<typeof crearApi>;
-interface Ctx { api: Api; cargando: boolean; error: string | null; recargar: () => Promise<void>; enLinea: boolean }
+interface Ctx { api: Api; cargando: boolean; error: string | null; recargar: () => Promise<void>; enLinea: boolean; /** Si se ve la copia de este aparato, de cuándo es. */ copiaDe: number | null }
 const Contexto = createContext<Ctx | null>(null);
 
 export function useDatos() {
@@ -170,6 +172,9 @@ export function useDatos() {
 /** Si cambia lo que se guarda en la copia sin internet, se sube este número y las copias viejas se ignoran. */
 const COPIA_VERSION = 5;
 
+/** Con señal muy mala el pedido puede quedar colgado: pasado este tiempo se muestra la copia y el pedido sigue por detrás. */
+const PACIENCIA = 5000;
+
 export function ProveedorDatos({ children }: { children: ReactNode }) {
   const [e, setE] = useState<Estado>(VACIO);
   const [yo, setYo] = useState<Persona | null>(null);
@@ -179,10 +184,32 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
   const sb = useMemo(() => createClient(), []);
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const cargar = useCallback(async () => {
+  const [copiaDe, setCopiaDe] = useState<number | null>(null);
+  const turno = useRef(0), hayDatos = useRef(false), ultima = useRef(0);
+
+  /** Muestra lo último que se guardó en este aparato. Si se sabe quién entró, la copia tiene que ser suya. */
+  const usarCopia = useCallback((uid?: string) => {
+    if (hayDatos.current) { setEnLinea(false); return true; } // ya hay algo en pantalla: se deja
     try {
-      const { data: claims } = await sb.auth.getClaims();
-      const uid = claims?.claims?.sub;
+      const g = JSON.parse(localStorage.getItem("astra-copia") ?? "null");
+      if (g?.v !== COPIA_VERSION || !g?.e || (uid && g.uid !== uid)) return false;
+      setE({ ...g.e, afuera: g.e.afuera ?? null, reservas: g.e.reservas ?? [], reservaItems: g.e.reservaItems ?? [], compras: g.e.compras ?? [], conPin: new Set(g.e.conPin) });
+      setYo((g.e.personas as Persona[]).find((p) => p.user_id === g.uid) ?? null);
+      fijarUsuario(g.uid); hayDatos.current = true;
+      setCopiaDe(g.en ?? null); setEnLinea(false); setError(null); setCargando(false);
+      return true;
+    } catch { return false; /* copia dañada */ }
+  }, []);
+
+  const cargar = useCallback(async () => {
+    const mio = ++turno.current;
+    let uid: string | undefined;
+    const demora = setTimeout(() => { if (mio === turno.current) usarCopia(uid); }, navigator.onLine ? PACIENCIA : 0);
+    try {
+      const { data: claims, error: eSesion } = await sb.auth.getClaims();
+      uid = claims?.claims?.sub;
+      // sin internet no se puede renovar la sesión, pero eso no es haber salido: se sigue con la copia
+      if (!uid && eSesion && (!navigator.onLine || isAuthRetryableFetchError(eSesion) || eSesion.status === 0)) throw new Error("Sin conexión");
       if (!uid) { setError("Sin sesión"); setCargando(false); return; }
       const desde = new Date(Date.now() - 120 * 86400000).toISOString();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -218,7 +245,6 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
       for (const c of cajas) { c.pos_x = n(c.pos_x); c.pos_y = n(c.pos_y); }
       movimientos.sort((a, b) => b.creado_en.localeCompare(a.creado_en) || b.id - a.id);
       for (const a of activos) { a.pos_x = n(a.pos_x); a.pos_y = n(a.pos_y); }
-      setYo(personas.find((p) => p.user_id === uid) ?? null);
       let afuera: Afuera[] | null = null;
       // Mentores, visitas y tablets no ven los préstamos de otros, pero sí qué equipos no están.
       const miRol = personas.find((p) => p.user_id === uid)?.rol;
@@ -226,21 +252,22 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         const r = await sb.rpc("material_afuera");
         if (!r.error && Array.isArray(r.data)) afuera = r.data as Afuera[];
       }
+      if (mio !== turno.current) return; // llegó otra carga más nueva
+      setYo(personas.find((p) => p.user_id === uid) ?? null);
+      fijarUsuario(uid); hayDatos.current = true; ultima.current = Date.now(); setEnLinea(true); setCopiaDe(null);
       setE({ ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos,
         movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: new Set(pines), afuera, reservas, reservaItems, compras });
       setError(null);
       try { localStorage.setItem("astra-copia", JSON.stringify({ v: COPIA_VERSION, e: { ambientes, ramas, subcategorias, personas, cuartos, tablets, muebles, productos, costos, cajas, stock, activos, movimientos, prestamos, avisos, kits, kitItems, movCajas, conPin: pines, afuera, reservas, reservaItems, compras }, uid, en: Date.now() })); } catch { /* sin espacio: no pasa nada */ }
     } catch (err) {
-      // Sin internet: se muestra la última copia guardada en este aparato (solo para mirar).
-      try {
-        const g = JSON.parse(localStorage.getItem("astra-copia") ?? "null");
-        if (g?.v === COPIA_VERSION && g?.e) { setE({ ...g.e, afuera: g.e.afuera ?? null, reservas: g.e.reservas ?? [], reservaItems: g.e.reservaItems ?? [], compras: g.e.compras ?? [], conPin: new Set(g.e.conPin) }); setYo((g.e.personas as Persona[]).find((p) => p.user_id === g.uid) ?? null); setEnLinea(false); setError(null); return; }
-      } catch { /* copia dañada */ }
+      if (mio !== turno.current) return;
+      if (usarCopia(uid)) return; // sin internet: la última copia guardada en este aparato
       setError(err instanceof Error ? err.message : "No se pudo cargar");
     } finally {
-      setCargando(false);
+      clearTimeout(demora);
+      if (mio === turno.current) setCargando(false);
     }
-  }, [sb]);
+  }, [sb, usarCopia]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos externos
   useEffect(() => { void cargar(); }, [cargar]);
@@ -259,7 +286,20 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
     return () => { void sb.removeChannel(canal); clearTimeout(temporizador.current); window.removeEventListener("online", arriba); window.removeEventListener("offline", abajo); };
   }, [sb, cargar]);
 
+  // El aviso de "volvió internet" no siempre llega (wifi sin salida, celular dormido): mientras falte, se prueba solo.
+  useEffect(() => {
+    if (enLinea) return;
+    const i = setInterval(() => { if (document.visibilityState === "visible") void cargar(); }, 15000);
+    return () => clearInterval(i);
+  }, [enLinea, cargar]);
+  // Una app instalada queda abierta por días: al volver a ella se trae lo nuevo.
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === "visible" && ultima.current && Date.now() - ultima.current > 60000) void cargar(); };
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, [cargar]);
+
   const api = useMemo(() => crearApi(e, yo), [e, yo]);
-  const valor = useMemo(() => ({ api, cargando, error, recargar: cargar, enLinea }), [api, cargando, error, cargar, enLinea]);
+  const valor = useMemo(() => ({ api, cargando, error, recargar: cargar, enLinea, copiaDe }), [api, cargando, error, cargar, enLinea, copiaDe]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
