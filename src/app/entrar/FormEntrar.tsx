@@ -8,6 +8,14 @@ import { createClient, supabaseListo } from "@/lib/supabase/client";
 type Modo = "correo" | "olvide" | "enviado";
 
 const nada = () => () => {};
+const correoBien = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.trim());
+
+/** Qué falta antes de mandar; el navegador no lo dice (sus globitos salen en otro idioma y se ven distintos en cada celular). */
+function falta(form: HTMLFormElement, correo: string, clave?: string) {
+  const mal = !correo.trim() ? "Escribe tu correo." : !correoBien(correo) ? "Revisa el correo: le falta la @ o el final, como .com." : clave === "" ? "Escribe tu contraseña." : "";
+  if (mal) form.querySelector<HTMLInputElement>(mal.includes("contraseña") ? "input[type=password]" : "input[type=email]")?.focus();
+  return mal;
+}
 
 /** Qué decir cuando no se pudo entrar: no es lo mismo la clave mala que quedarse sin internet. */
 export function porQueNoEntra(e: { status?: number; message: string }) {
@@ -41,6 +49,8 @@ export function FormEntrar() {
   async function conCorreo(e: React.FormEvent) {
     e.preventDefault();
     if (sinConexion) return;
+    const mal = falta(e.currentTarget as HTMLFormElement, correo, clave);
+    if (mal) return setError(mal);
     setCargando(true);
     setError("");
     cohete("enciende");
@@ -57,6 +67,8 @@ export function FormEntrar() {
   async function mandarLink(e: React.FormEvent) {
     e.preventDefault();
     if (sinConexion) return;
+    const mal = falta(e.currentTarget as HTMLFormElement, correo);
+    if (mal) return setError(mal);
     setCargando(true);
     setError("");
     const { error } = await createClient().auth.resetPasswordForEmail(correo.trim().toLowerCase(), {
@@ -79,7 +91,7 @@ export function FormEntrar() {
       )}
 
       {modo === "correo" && (
-        <form className="en-acciones" onSubmit={conCorreo}>
+        <form className="en-acciones" onSubmit={conCorreo} noValidate>
           <label className="en-campo">
             <span>Correo</span>
             <input type="email" autoComplete="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} />
@@ -96,7 +108,7 @@ export function FormEntrar() {
       )}
 
       {modo === "olvide" && (
-        <form className="en-acciones" onSubmit={mandarLink}>
+        <form className="en-acciones" onSubmit={mandarLink} noValidate>
           <p className="en-bajada">Te mandamos un link a tu correo para que crees una contraseña nueva.</p>
           <label className="en-campo">
             <span>Correo</span>

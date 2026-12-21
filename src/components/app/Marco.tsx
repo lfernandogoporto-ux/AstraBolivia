@@ -94,7 +94,16 @@ function Casco({ children }: { children: ReactNode }) {
 
   if (!cargando && esTablet) return <div className="tablet-marco">{children}</div>;
   if (!cargando && error && error !== "Sin sesión") {
-    return <div className="pagina"><div className="tarjeta"><h2>No se pudo cargar el inventario</h2><p className="sub">{error}</p><button className="btn" onClick={() => location.reload()}>Reintentar</button></div></div>;
+    return (
+      <div className="pagina">
+        <section className="tarjeta falla" role="alert">
+          <span className="falla-ico"><Icono n={enLinea ? "alerta" : "sinred"} s={28} /></span>
+          <h2>{enLinea ? "No se pudo abrir el inventario" : "No hay internet"}</h2>
+          <p className="sub">{enLinea ? "La base de datos no respondió como debía. Lo que guardaste está a salvo: prueba de nuevo en un momento." : "Conéctate a una red y prueba de nuevo. Lo que guardaste está a salvo."}</p>
+          <button type="button" className="btn" onClick={() => location.reload()}>Probar de nuevo</button>
+        </section>
+      </div>
+    );
   }
   if (!cargando && !api.yo) {
     return (

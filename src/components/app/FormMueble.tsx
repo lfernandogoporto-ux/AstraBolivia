@@ -44,7 +44,7 @@ export function FormMueble({ mueble, letra, onCerrar }: { mueble?: Mueble; letra
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={mueble ? `Editar ${mueble.codigo}` : "Mueble nuevo"} sub={api.ambiente.get(letra)?.nombre}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando} aria-busy={guardando} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
       <Campo etiqueta="Qué es">
         <select value={f.tipo} onChange={(e) => cambiaTipo(e.target.value as TipoMueble)} disabled={!!mueble}>
           {(Object.keys(TIPOS_MUEBLE) as TipoMueble[]).map((t) => <option key={t} value={t}>{TIPOS_MUEBLE[t]}</option>)}

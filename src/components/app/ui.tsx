@@ -36,6 +36,44 @@ export function ProveedorAvisos({ children }: { children: ReactNode }) {
   );
 }
 
+// ---------- revisar antes de guardar ----------
+type Errores = Record<string, string | false | null | undefined>;
+/** Revisa un formulario al tocar su botón. Si falta algo lo dice junto al campo, lleva hasta ahí y deja el cursor puesto.
+ *  El botón no se apaga por datos que faltan: apagado no explica nada y la persona no sabe qué le falta. */
+export function useRevisar(errores: Errores) {
+  const [ver, setVer] = useState(false);
+  const faltan = Object.values(errores).some(Boolean);
+  const error = (k: string) => (ver && errores[k]) || undefined;
+  /** Marca lo que falta y devuelve si se puede seguir. */
+  const revisar = () => {
+    if (!faltan) return true;
+    setVer(true);
+    requestAnimationFrame(() => requestAnimationFrame(irAlError));
+    return false;
+  };
+  const intentar = (hacer: () => unknown) => () => { if (revisar()) void hacer(); };
+  return { error, revisar, intentar, faltan };
+}
+
+function irAlError() {
+  const hojas = document.querySelectorAll(".hoja");
+  const c = (hojas[hojas.length - 1] ?? document).querySelector<HTMLElement>(".con-error");
+  if (!c) return;
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  c.scrollIntoView({ block: "center", behavior: quieto ? "auto" : "smooth" });
+  // el aviso suelto (Falta) no tiene campo propio: el cursor va a lo primero que se puede tocar debajo
+  const tocable = "input:not([type=hidden]):not([type=file]):not([disabled]), select, textarea, button:not([disabled])";
+  let blanco = c.querySelector<HTMLElement>(tocable);
+  for (let s = c.nextElementSibling; !blanco && s; s = s.nextElementSibling) blanco = s.matches(tocable) ? (s as HTMLElement) : s.querySelector<HTMLElement>(tocable);
+  blanco?.focus({ preventScroll: true });
+  if (!quieto) { c.classList.remove("sacude"); void c.offsetWidth; c.classList.add("sacude"); }
+}
+
+/** Aviso de lo que falta cuando no hay un campo donde ponerlo (una lista para elegir, por ejemplo). */
+export function Falta({ error }: { error?: string }) {
+  return error ? <div className="campo-grupo con-error"><small className="campo-error" role="alert"><Icono n="alerta" s={15} />{error}</small></div> : null;
+}
+
 // ---------- hoja lateral / inferior ----------
 let hojasAbiertas = 0;
 export function Hoja({ abierta, onCerrar, titulo, sub, children, pie, ancha }: {
@@ -155,13 +193,16 @@ export function Numero({ valor, onCambio, min = 0, max = 99999, entero }: { valo
 }
 
 /** Para acciones que no se pueden deshacer: hay que mantener apretado. */
-export function Mantener({ onConfirmar, children, deshabilitado }: { onConfirmar: () => void; children: ReactNode; deshabilitado?: boolean }) {
+export function Mantener({ onConfirmar, children, deshabilitado, antes }: { onConfirmar: () => void; children: ReactNode; deshabilitado?: boolean;
+  /** Se pregunta al empezar a apretar: si dice que no, no arranca (sirve para avisar qué falta). */
+  antes?: () => boolean;
+}) {
   const [p, setP] = useState(0);
   const raf = useRef<number>(0), t0 = useRef(0), alTerminar = useRef(onConfirmar);
   useEffect(() => { alTerminar.current = onConfirmar; }, [onConfirmar]);
   const parar = useCallback(() => { cancelAnimationFrame(raf.current); setP(0); }, []);
   const empezar = () => {
-    if (deshabilitado) return;
+    if (deshabilitado || (antes && !antes())) return;
     t0.current = performance.now();
     const paso = () => {
       const k = Math.min(1, (performance.now() - t0.current) / 900);
@@ -228,18 +269,25 @@ export function Vacio({ icono = "inventario", titulo, texto, children }: { icono
   );
 }
 
-export function Campo({ etiqueta, children, ayuda }: { etiqueta: string; children: ReactNode; ayuda?: string }) {
+export function Campo({ etiqueta, children, ayuda, error }: { etiqueta: string; children: ReactNode; ayuda?: string;
+  /** Qué falta o qué está mal (lo da useRevisar). */
+  error?: string;
+}) {
   const id = useId();
   const caja = useRef<HTMLDivElement>(null);
-  // une la etiqueta con su campo: tocar el nombre lo activa y el lector de pantalla lo lee
+  // une la etiqueta con su campo: tocar el nombre lo activa y el lector de pantalla lo lee, también el error
   useEffect(() => {
     const el = caja.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, textarea");
-    if (el && !el.id) el.id = id;
+    if (!el) return;
+    if (!el.id) el.id = id;
+    if (error) { el.setAttribute("aria-invalid", "true"); el.setAttribute("aria-describedby", `${id}-e`); }
+    else if (el.getAttribute("aria-describedby") === `${id}-e`) { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); }
   });
   return (
-    <div className="campo-grupo">
+    <div className={`campo-grupo${error ? " con-error" : ""}`}>
       <label htmlFor={id}>{etiqueta}</label>
       <div ref={caja}>{children}</div>
+      {error && <small className="campo-error" id={`${id}-e`} role="alert"><Icono n="alerta" s={15} />{error}</small>}
       {ayuda && <small>{ayuda}</small>}
     </div>
   );

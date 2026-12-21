@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useDatos } from "@/lib/datos";
 import { actualizar, guardarCosto, insertar, subirFoto } from "@/lib/acciones";
 import type { Producto, TipoBien } from "@/lib/tipos";
-import { Campo, Chips, Hoja, useAviso, Numero } from "./ui";
+import { Campo, Chips, Hoja, useAviso, useRevisar, Numero } from "./ui";
 import { IconoProducto, Icono } from "./iconos";
 import { Elegir } from "./Elegir";
 
@@ -22,6 +22,7 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const poner = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const { error, intentar } = useRevisar({ nombre: f.nombre.trim().length < 2 && "Escribe el nombre del producto.", categoria: !f.subcategoria && "Elige una categoría." });
 
   const codigoNuevo = () => {
     const n = api.productos.filter((p) => p.subcategoria === f.subcategoria).reduce((m, p) => Math.max(m, Number(p.codigo.split("-").pop()) || 0), 0) + 1;
@@ -57,15 +58,15 @@ export function FormProducto({ producto, onCerrar }: { producto?: Producto; onCe
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={producto ? "Editar ficha" : "Producto nuevo"} sub={producto?.codigo}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={f.nombre.trim().length < 2 || guardando || subiendo} onClick={() => void guardar()}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={guardando || subiendo} aria-busy={guardando} onClick={intentar(guardar)}>{guardando ? "Guardando…" : "Guardar"}</button></>}>
       <div className="fila">
         <IconoProducto p={{ nombre: f.nombre, subcategoria: f.subcategoria, foto_url: f.foto_url || null }} tam={72} />
         <label className="btn sec chico"><Icono n="camara" s={16} />{subiendo ? "Subiendo…" : f.foto_url ? "Cambiar foto" : "Poner foto"}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void subir(e.target.files?.[0])} /></label>
         {f.foto_url && <button className="btn fantasma chico" onClick={() => poner("foto_url", "")}>Quitar</button>}
       </div>
-      <Campo etiqueta="Nombre"><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!producto} /></Campo>
+      <Campo etiqueta="Nombre" error={error("nombre")}><input type="text" value={f.nombre} onChange={(e) => poner("nombre", e.target.value)} autoFocus={!producto} /></Campo>
       <Campo etiqueta="Descripción (medidas, color, marca)"><input type="text" value={f.especificacion} onChange={(e) => poner("especificacion", e.target.value)} /></Campo>
-      <Campo etiqueta="Categoría">
+      <Campo etiqueta="Categoría" error={error("categoria")}>
         {producto ? <p style={{ margin: 0, fontWeight: 600 }}>{api.subcategorias.find((s) => s.codigo === f.subcategoria)?.nombre ?? f.subcategoria}</p>
           : <Elegir etiqueta="Categoría" vacia="Elige una categoría…" valor={f.subcategoria} onCambio={(v) => poner("subcategoria", v)} opciones={api.subcategorias.slice().sort((a, b) => a.categoria.localeCompare(b.categoria, "es") || a.nombre.localeCompare(b.nombre, "es")).map((s) => ({ v: s.codigo, l: s.nombre, s: s.categoria }))} />}
       </Campo>

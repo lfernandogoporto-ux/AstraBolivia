@@ -5,7 +5,7 @@ import { useDatos } from "@/lib/datos";
 import { llamar } from "@/lib/acciones";
 import { GUARDA, type Mueble, type Producto, type Stock, ROLES, TIPOS_MUEBLE } from "@/lib/tipos";
 import { bs, fechaCorta, hoyISO, sumarDias } from "@/lib/util";
-import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Segmentado, useAviso } from "./ui";
+import { AtajosFecha, Avatar, Campo, Cantidad, Chips, Hoja, Insignia, Mantener, Segmentado, useAviso, useRevisar } from "./ui";
 import { IconoProducto, CajaIso } from "./iconos";
 import { Icono } from "./iconos";
 import { Elegir } from "./Elegir";
@@ -129,7 +129,14 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
   const max = esActivo ? 1 : fila?.cantidad ?? 0;
   const autorizadores = api.personas.filter((p) => p.activo && p.puede_autorizar && p.id !== api.yo?.id);
   const necesitaAut = externo && api.rol !== "admin" && api.rol !== "directivo";
-  const listo = (esActivo ? !!activoSel : !!fila) && nombre.trim().length > 1 && (!externo || institucion.trim().length > 1) && (!necesitaAut || !!autoriza);
+  const sinUnidades = esActivo && libres.length === 0;
+  const { error, intentar } = useRevisar({
+    unidad: esActivo && !sinUnidades && !activoSel && "Elige cuál unidad se lleva.",
+    lugar: !esActivo && !fila && "Elige de dónde sale.",
+    quien: nombre.trim().length < 2 && (modo === "prestar" ? "Elige quién se lo lleva o escribe su nombre." : "Elige para quién es o escribe la actividad."),
+    institucion: externo && institucion.trim().length < 2 && "Escribe qué institución se lo lleva.",
+    autoriza: necesitaAut && !autoriza && "Elige quién autoriza el préstamo.",
+  });
 
   const guardar = () => {
     const tipo = modo === "prestar" ? "prestamo" : "salida";
@@ -143,14 +150,14 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={esActivo ? "Prestar equipo" : modo === "prestar" ? "Prestar" : "Sacar"} sub={prod.nombre}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={!listo || enviando} onClick={guardar}>{enviando ? "Guardando…" : modo === "prestar" ? "Registrar préstamo" : "Registrar salida"}</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando || sinUnidades} aria-busy={enviando} onClick={intentar(guardar)}>{enviando ? "Guardando…" : modo === "prestar" ? "Registrar préstamo" : "Registrar salida"}</button></>}>
       <Cabecera p={prod} />
       {!esActivo && prod.tipo_bien !== "reutilizable" && (
         <Segmentado etiqueta="Qué pasa con esto" valor={modo} onCambio={setModo} opciones={[{ v: "sacar", l: "Se usa y no vuelve" }, { v: "prestar", l: "Se presta y vuelve" }]} />
       )}
       {esActivo ? (
         libres.length === 0 ? <p className="sub">No hay unidades disponibles de este equipo ahora mismo.</p> : (
-          <Campo etiqueta="Cuál unidad">
+          <Campo etiqueta="Cuál unidad" error={error("unidad")}>
             <div className="lugares">{libres.map((u) => (
               <button key={u.codigo} type="button" className={u.codigo === activoSel ? "on" : ""} onClick={() => setActivoSel(u.codigo)}>
                 <span>{u.codigo}{u.notas ? ` · ${u.notas}` : ""}</span><small>{api.lugarTexto(u.mueble_id)}</small>
@@ -160,12 +167,12 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
         )
       ) : (
         <>
-          <Campo etiqueta="De dónde"><ElegirLugar filas={filas} valor={stockId} onCambio={(id) => { setStockId(id); setCant(1); }} /></Campo>
+          <Campo etiqueta="De dónde" error={error("lugar")}><ElegirLugar filas={filas} valor={stockId} onCambio={(id) => { setStockId(id); setCant(1); }} /></Campo>
           <Campo etiqueta="Cuántos"><Cantidad valor={cant} onCambio={setCant} max={Math.max(1, max)} unidad={prod.unidad} grande /></Campo>
         </>
       )}
       <AvisoReservas producto={prod.codigo} cuantos={esActivo ? 1 : cant} />
-      <Campo etiqueta={modo === "prestar" ? "Quién se lo lleva" : "Para quién o qué actividad"}>
+      <Campo etiqueta={modo === "prestar" ? "Quién se lo lleva" : "Para quién o qué actividad"} error={error("quien")}>
         {esMentor ? <div className="fila junto"><Avatar nombre={api.yo!.nombre} tam={32} /><b>{api.yo!.nombre}</b></div>
           : <SelectorPersona valor={persona} onCambio={setPersona} texto={nombre} onTexto={setNombre} />}
       </Campo>
@@ -178,9 +185,9 @@ function SacarPrestar({ a, onCerrar }: { a: Extract<Accion, { tipo: "sacar" | "p
       </label>
       {externo && (
         <div className="pila">
-          <Campo etiqueta="Institución"><input type="text" value={institucion} onChange={(e) => setInstitucion(e.target.value)} placeholder="Ej.: Colegio San Agustín" /></Campo>
+          <Campo etiqueta="Institución" error={error("institucion")}><input type="text" value={institucion} onChange={(e) => setInstitucion(e.target.value)} placeholder="Ej.: Colegio San Agustín" /></Campo>
           {necesitaAut && (
-            <Campo etiqueta="Quién lo autoriza" ayuda="Un préstamo fuera de ASTRA necesita la firma de un directivo o del administrador.">
+            <Campo etiqueta="Quién lo autoriza" error={error("autoriza")} ayuda="Un préstamo fuera de ASTRA necesita la firma de un directivo o del administrador.">
               <Elegir etiqueta="Quién lo autoriza" vacia="Elige…" valor={autoriza} onCambio={setAutoriza} opciones={autorizadores.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} />
             </Campo>
           )}
@@ -220,7 +227,7 @@ function Devolver({ id, onCerrar }: { id: number; onCerrar: () => void }) {
   if (!v) return null;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Devolver" sub={`${v.producto?.nombre ?? "Material"}${v.activo ? ` · ${v.activo.codigo}` : ` × ${v.cantidad}`}`}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} onClick={() => enviar("mov_devolver", { p_prestamo: id, p_estado: estado, p_nota: nota.trim() || null }, "Devolución registrada.", `Devolución de ${v.producto?.nombre}`)}>Registrar devolución</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={() => enviar("mov_devolver", { p_prestamo: id, p_estado: estado, p_nota: nota.trim() || null }, "Devolución registrada.", `Devolución de ${v.producto?.nombre}`)}>Registrar devolución</button></>}>
       {v.producto && <Cabecera p={v.producto} />}
       <div className="tarjeta-int"><span className="sub">Lo tenía</span><b>{v.prestamo.quien}</b>{v.institucion && <Insignia tono="info">{v.institucion}</Insignia>}{v.atrasado && <Insignia tono="alerta" icono="alerta">{v.diasAtraso} {v.diasAtraso === 1 ? "día" : "días"} de atraso</Insignia>}</div>
       <Campo etiqueta="Cómo volvió">
@@ -283,7 +290,7 @@ function Reponer({ producto, onCerrar }: { producto: string; onCerrar: () => voi
   const pv = precio.trim() === "" ? null : Math.max(0, Number(precio.replace(",", ".")) || 0);
   const { enviando, enviar } = useEnvio(onCerrar);
   const otro = dest === "otro";
-  const listo = otro ? !!lugar.mueble : !!dest;
+  const { error, intentar } = useRevisar({ lugar: (otro ? !lugar.mueble : !dest) && "Elige el mueble donde lo pones." });
   const anotar = async () => {
     if (!anotaCosto || pv == null) return;
     const r = await llamar("compra_registrar", { p_producto: producto, p_cantidad: cant, p_costo: pv, p_nota: nota.trim() || null }, { cola: `Compra de ${prod.nombre}` });
@@ -296,9 +303,9 @@ function Reponer({ producto, onCerrar }: { producto: string; onCerrar: () => voi
     : enviar("mov_registrar", { p_tipo: "entrada", p_stock: dest, p_cantidad: cant, p_motivo: nota.trim() || "Compra o reposición" }, `${cant === 1 ? "Entró" : "Entraron"} ${cant} de ${prod.nombre}.`, `Entrada de ${prod.nombre}`);
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Reponer" sub={prod.nombre}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={!listo || enviando} onClick={() => void guardar()}>Registrar entrada</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={intentar(guardar)}>{enviando ? "Guardando…" : "Registrar entrada"}</button></>}>
       <Cabecera p={prod} />
-      <Campo etiqueta="Dónde lo pones">
+      <Campo etiqueta="Dónde lo pones" error={error("lugar")}>
         <div className="lugares" role="radiogroup">
           {filas.map((s) => <button key={s.id} type="button" role="radio" aria-checked={dest === s.id} className={dest === s.id ? "on" : ""} onClick={() => setDest(s.id)}><span><Icono n="pin" s={15} />{api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)}</span><b>{s.cantidad}</b></button>)}
           <button type="button" role="radio" aria-checked={otro} className={otro ? "on" : ""} onClick={() => setDest("otro")}><span><Icono n="mas" s={15} />Otro lugar nuevo</span></button>
@@ -331,7 +338,7 @@ function Contar({ stockId, onCerrar }: { stockId: string; onCerrar: () => void }
   const dif = n - s.cantidad;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Contar" sub={api.lugarTexto(s.mueble_id, s.lado, s.nivel, s.posicion, s.caja_id)}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} onClick={() => enviar("stock_contar", { p_stock: stockId, p_contado: n }, dif === 0 ? "Verificado: coincide." : `Conteo guardado (${dif > 0 ? "+" : ""}${dif}).`)}>Guardar conteo</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={() => enviar("stock_contar", { p_stock: stockId, p_contado: n }, dif === 0 ? "Verificado: coincide." : `Conteo guardado (${dif > 0 ? "+" : ""}${dif}).`)}>Guardar conteo</button></>}>
       <Cabecera p={prod} />
       <div className="tarjeta-int"><span className="sub">El sistema dice</span><b className="cifra">{s.cantidad}</b></div>
       <Campo etiqueta="Cuántos hay de verdad"><Cantidad valor={n} onCambio={setN} min={0} unidad={prod.unidad} grande /></Campo>
@@ -353,17 +360,21 @@ function Baja({ a, onCerrar }: { a: Extract<Accion, { tipo: "baja" }>; onCerrar:
   const fila = filas.find((s) => s.id === stockId);
   const esStaff = api.rol === "staff";
   const aut = api.personas.filter((p) => p.activo && p.puede_autorizar && p.id !== api.yo?.id);
-  const listo = !!fila && motivo.trim().length > 2 && (!esStaff || !!autoriza);
+  const { error, revisar } = useRevisar({
+    lugar: !fila && "Elige de dónde sale.",
+    motivo: motivo.trim().length < 3 && "Escribe por qué se da de baja.",
+    autoriza: esStaff && !autoriza && "Elige quién autoriza la baja.",
+  });
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Dar de baja" sub={prod.nombre}
       pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button></>}>
       <Cabecera p={prod} />
       <p className="sub" style={{ margin: 0 }}>Una baja saca el material del inventario para siempre (se rompió, se perdió, se venció). Queda anotada con tu nombre.</p>
-      <Campo etiqueta="De dónde"><ElegirLugar filas={filas} valor={stockId} onCambio={(id) => { setStockId(id); setCant(1); }} /></Campo>
+      <Campo etiqueta="De dónde" error={error("lugar")}><ElegirLugar filas={filas} valor={stockId} onCambio={(id) => { setStockId(id); setCant(1); }} /></Campo>
       <Campo etiqueta="Cuántos"><Cantidad valor={cant} onCambio={setCant} max={Math.max(1, fila?.cantidad ?? 1)} unidad={prod.unidad} /></Campo>
-      <Campo etiqueta="Motivo"><input type="text" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: se rompió en el taller" /></Campo>
-      {esStaff && <Campo etiqueta="Quién lo autoriza" ayuda="El staff necesita la autorización de un directivo o del administrador."><Elegir etiqueta="Quién lo autoriza" vacia="Elige…" valor={autoriza} onCambio={setAutoriza} opciones={aut.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} /></Campo>}
-      <Mantener deshabilitado={!listo || enviando} onConfirmar={() => void enviar("mov_registrar", { p_tipo: "baja", p_stock: stockId, p_cantidad: cant, p_motivo: motivo.trim(), p_autorizado: autoriza || null }, "Baja registrada.")}>Mantén apretado para dar de baja</Mantener>
+      <Campo etiqueta="Motivo" error={error("motivo")}><input type="text" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: se rompió en el taller" /></Campo>
+      {esStaff && <Campo etiqueta="Quién lo autoriza" error={error("autoriza")} ayuda="El staff necesita la autorización de un directivo o del administrador."><Elegir etiqueta="Quién lo autoriza" vacia="Elige…" valor={autoriza} onCambio={setAutoriza} opciones={aut.map((p) => ({ v: p.id, l: p.nombre, s: ROLES[p.rol] }))} /></Campo>}
+      <Mantener deshabilitado={enviando} antes={revisar} onConfirmar={() => void enviar("mov_registrar", { p_tipo: "baja", p_stock: stockId, p_cantidad: cant, p_motivo: motivo.trim(), p_autorizado: autoriza || null }, "Baja registrada.")}>Mantén apretado para dar de baja</Mantener>
     </Hoja>
   );
 }
@@ -374,13 +385,14 @@ function CajaLlevar({ id, onCerrar }: { id: string; onCerrar: () => void }) {
   const c = api.caja.get(id);
   const [quien, setQuien] = useState(""); const [nombre, setNombre] = useState("");
   const [vuelve, setVuelve] = useState(sumarDias(hoyISO(), 1));
+  const { error, revisar } = useRevisar({ quien: nombre.trim().length < 2 && "Elige quién se la lleva o escribe su nombre." });
   const { enviando, enviar } = useEnvio(onCerrar);
   if (!c) return null;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Llevarse la caja" sub={c.nombre}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={nombre.trim().length < 2 || enviando} onClick={() => enviar("caja_llevar", { p_caja: id, p_para: nombre.trim(), p_vuelve: vuelve }, `${c.nombre} salió con ${nombre.trim()}.`, `Salida de la caja ${c.nombre}`)}>Registrar salida</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={() => revisar() && enviar("caja_llevar", { p_caja: id, p_para: nombre.trim(), p_vuelve: vuelve }, `${c.nombre} salió con ${nombre.trim()}.`, `Salida de la caja ${c.nombre}`)}>Registrar salida</button></>}>
       <div className="fila"><CajaIso color={c.color} tipo={c.tipo} tam={64} /><div><b>{c.nombre}</b><div className="sub">{c.codigo}{c.medidas ? ` · ${c.medidas}` : ""}</div></div></div>
-      <Campo etiqueta="Quién se la lleva"><SelectorPersona valor={quien} onCambio={setQuien} texto={nombre} onTexto={setNombre} /></Campo>
+      <Campo etiqueta="Quién se la lleva" error={error("quien")}><SelectorPersona valor={quien} onCambio={setQuien} texto={nombre} onTexto={setNombre} /></Campo>
       <Campo etiqueta="Cuándo vuelve"><AtajosFecha valor={vuelve} onCambio={setVuelve} /></Campo>
       <p className="sub" style={{ margin: 0 }}>En el plano se verá un espacio vacío con su nombre, para que se sepa que sigue siendo suya.</p>
     </Hoja>
@@ -394,7 +406,7 @@ function CajaVolver({ id, onCerrar }: { id: string; onCerrar: () => void }) {
   if (!c) return null;
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="La caja volvió" sub={c.nombre}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} onClick={() => enviar("caja_volver", { p_caja: id }, `${c.nombre} volvió a su lugar.`, `Vuelve la caja ${c.nombre}`)}>Sí, ya volvió</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={enviando} aria-busy={enviando} onClick={() => enviar("caja_volver", { p_caja: id }, `${c.nombre} volvió a su lugar.`, `Vuelve la caja ${c.nombre}`)}>Sí, ya volvió</button></>}>
       <div className="fila"><CajaIso color={c.color} tipo={c.tipo} tam={64} /><div><b>{c.nombre}</b><div className="sub">La tenía {c.fuera_con}</div></div></div>
       <p className="sub" style={{ margin: 0 }}>Vuelve al mismo lugar donde estaba. Revisa que tenga todo adentro antes de confirmar.</p>
     </Hoja>
@@ -409,11 +421,12 @@ function KitSacar({ id, onCerrar }: { id: string; onCerrar: () => void }) {
   const [quien, setQuien] = useState(api.rol === "mentor" ? api.yo?.id ?? "" : ""); const [nombre, setNombre] = useState(api.rol === "mentor" ? api.yo?.nombre ?? "" : "");
   const [uso, setUso] = useState(""); const [vuelve, setVuelve] = useState(sumarDias(hoyISO(), 1)); const [presta, setPresta] = useState(false);
   const { enviando, enviar } = useEnvio(onCerrar);
+  const { error, revisar } = useRevisar({ quien: nombre.trim().length < 2 && "Elige quién lo lleva o escribe su nombre." });
   if (!kit) return null;
   const faltan = items.filter((i) => { const p = api.producto.get(i.producto); return p ? api.enCasa(p) < i.cantidad : true; });
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={`Kit: ${kit.nombre}`} sub={kit.descripcion ?? undefined}
-      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={faltan.length > 0 || nombre.trim().length < 2 || enviando} onClick={() => enviar("kit_sacar", { p_kit: id, p_para: nombre.trim(), p_uso: uso.trim() || null, p_vuelve: presta ? vuelve : null, p_rama: kit.rama }, "Kit registrado.")}>Sacar el kit</button></>}>
+      pie={<><button className="btn sec" onClick={onCerrar}>Cancelar</button><button className="btn" disabled={faltan.length > 0 || enviando} aria-busy={enviando} onClick={() => revisar() && enviar("kit_sacar", { p_kit: id, p_para: nombre.trim(), p_uso: uso.trim() || null, p_vuelve: presta ? vuelve : null, p_rama: kit.rama }, "Kit registrado.")}>Sacar el kit</button></>}>
       <div className="lista">
         {items.map((i) => { const p = api.producto.get(i.producto); const hay = p ? api.enCasa(p) : 0; return (
           <div key={i.producto} className="fila-item" style={{ cursor: "default" }}>
@@ -422,7 +435,7 @@ function KitSacar({ id, onCerrar }: { id: string; onCerrar: () => void }) {
           </div>); })}
       </div>
       {faltan.length > 0 && <Insignia tono="alerta" icono="alerta">No alcanza para armar el kit completo</Insignia>}
-      <Campo etiqueta="Quién lo lleva">{api.rol === "mentor" ? <b>{api.yo?.nombre}</b> : <SelectorPersona valor={quien} onCambio={setQuien} texto={nombre} onTexto={setNombre} />}</Campo>
+      <Campo etiqueta="Quién lo lleva" error={error("quien")}>{api.rol === "mentor" ? <b>{api.yo?.nombre}</b> : <SelectorPersona valor={quien} onCambio={setQuien} texto={nombre} onTexto={setNombre} />}</Campo>
       <Campo etiqueta="Para qué"><input type="text" value={uso} onChange={(e) => setUso(e.target.value)} placeholder="Ej.: taller del sábado" /></Campo>
       <label className="interruptor"><input type="checkbox" checked={presta} onChange={(e) => setPresta(e.target.checked)} /><span>Es un préstamo (vuelve)</span></label>
       {presta && <AtajosFecha valor={vuelve} onCambio={setVuelve} />}
