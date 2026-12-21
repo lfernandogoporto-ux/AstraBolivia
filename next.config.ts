@@ -32,7 +32,11 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/(.*)", headers: cabeceras }];
+    return [
+      { source: "/(.*)", headers: cabeceras },
+      // El logo va en los correos de ASTRA: es lo único que otras páginas (Gmail, Outlook…) pueden mostrar.
+      { source: "/icono-192.png", headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }] },
+    ];
   },
 };
 

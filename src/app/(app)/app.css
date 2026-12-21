@@ -1338,8 +1338,6 @@ body:has(.fondo-espacio.oscuro) .carga-nave p { color: #c9d4f2; }
 .acceso-falla { display: flex; gap: 12px; padding: 14px; border-radius: 14px; background: var(--alerta-fondo); color: var(--senal-txt); }
 .acceso-falla svg { flex: none; margin-top: 2px; }
 .acceso-falla p { margin: 4px 0 0; color: var(--tinta); }
-.acceso-local { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--aviso-fondo); color: var(--aviso); font-size: 14px; font-weight: 600; line-height: 1.4; }
-.acceso-local svg { flex: none; margin-top: 2px; }
 
 /* ---------- la app instalada ---------- */
 button.estado-red { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; }

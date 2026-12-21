@@ -177,3 +177,10 @@ body:has(.entrar) { background: #050b1f; }
   .panel-entrar { padding: 20px; gap: 10px; }
   .entrar .en-btn { min-height: 48px; }
 }
+
+/* el código que llega al correo: grande y separado, para copiarlo sin equivocarse */
+.en-codigo input { height: 64px; font: 700 30px/1 var(--font-saira), system-ui, sans-serif; letter-spacing: 0.32em; text-align: center; text-indent: 0.32em; font-variant-numeric: tabular-nums; }
+.en-codigo input::placeholder { color: rgba(234, 242, 255, 0.22); }
+.en-enlace:disabled { opacity: 0.6; text-decoration: none; cursor: default; }
+.en-bajada b { color: var(--nieve); overflow-wrap: anywhere; }
+.en-nota { margin: 0; color: var(--tenue); font-size: 14.5px; }

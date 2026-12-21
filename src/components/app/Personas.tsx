@@ -9,6 +9,7 @@ import { crearTablet, darAcceso } from "@/app/(app)/personas/acciones";
 import { Icono } from "./iconos";
 import { Avatar, Campo, Chips, Hoja, Insignia, Segmentado, Vacio, useAviso, useRevisar } from "./ui";
 import { buscar } from "@/lib/buscar";
+import { mensajeInvitacion } from "@/lib/sitio";
 import { Parecido } from "./Elegir";
 
 const EXPLICA: Record<Rol, string> = {
@@ -179,8 +180,7 @@ function HojaAcceso({ nombre, estado, onReintentar, onCerrar }: { nombre: string
       </Hoja>
     );
   }
-  const sitio = typeof window !== "undefined" ? window.location.origin : "";
-  const mensaje = `Hola ${nombre.split(" ")[0]}, ya tienes acceso al inventario de ASTRA.\n\nEntra a: ${sitio}/entrar\nCorreo: ${r.correo}\nClave temporal: ${r.clave}\n\nLa primera vez te va a pedir que crees tu propia contraseña.`;
+  const mensaje = mensajeInvitacion({ nombre, correo: r.correo, clave: r.clave, origen: window.location.origin });
   const copiar = async () => { try { await navigator.clipboard.writeText(mensaje); setCopiado("si"); } catch { setCopiado("no"); } };
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Su cuenta está lista" sub={nombre}
@@ -188,7 +188,6 @@ function HojaAcceso({ nombre, estado, onReintentar, onCerrar }: { nombre: string
       <p style={{ margin: 0 }}>Copia este mensaje y mándaselo por WhatsApp. <b>La clave no se vuelve a mostrar.</b></p>
       <pre className="acceso-mensaje">{mensaje}</pre>
       <p className="sub" role="status" style={{ margin: 0 }}>{copiado === "no" ? "No se pudo copiar solo. Mantén apretado el mensaje para seleccionarlo y copiarlo." : "Si se pierde, en su ficha le puedes dar otra."}</p>
-      {/^https?:\/\/(localhost|127\.|192\.168\.|10\.)/.test(sitio) && <p className="acceso-local"><Icono n="alerta" s={16} />Este link todavía no abre fuera de aquí. Mándalo cuando el sistema esté publicado en internet.</p>}
     </Hoja>
   );
 }
