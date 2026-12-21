@@ -8,7 +8,14 @@ const volver = () => location.replace(destinoSeguro(new URLSearchParams(location
 
 export function Reintentar() {
   // al volver la señal se abre sola la pantalla que se pidió
-  useEffect(() => { window.addEventListener("online", volver); return () => window.removeEventListener("online", volver); }, []);
+  // (el navegador a veces lo anuncia sin ser cierto: se confirma, y nunca se interrumpe a quien ya tocó otro enlace)
+  useEffect(() => {
+    let espera: ReturnType<typeof setTimeout> | undefined, saliendo = false;
+    const llego = () => { clearTimeout(espera); espera = setTimeout(() => { if (navigator.onLine && !saliendo) volver(); }, 700); };
+    const sale = () => { saliendo = true; clearTimeout(espera); };
+    window.addEventListener("online", llego); window.addEventListener("beforeunload", sale); window.addEventListener("pagehide", sale);
+    return () => { clearTimeout(espera); window.removeEventListener("online", llego); window.removeEventListener("beforeunload", sale); window.removeEventListener("pagehide", sale); };
+  }, []);
   return (
     <div className="perdido-acciones">
       <button type="button" onClick={volver}>Probar de nuevo</button>
