@@ -6,7 +6,8 @@ import { useDatos, type Api, type EstadoStock } from "@/lib/datos";
 import type { Producto, TipoBien } from "@/lib/tipos";
 import { plural, unidades } from "@/lib/util";
 import { CajaIso, Icono, IconoProducto } from "./iconos";
-import { Chips, Vacio } from "./ui";
+import { Vacio } from "./ui";
+import { Filtro } from "./Filtro";
 import { useOperar } from "./Operar";
 import { useCarrito } from "./Carrito";
 import { buscar, camposProducto } from "@/lib/buscar";
@@ -81,10 +82,15 @@ export function VitrinaCuarto({ letra, nombre, onUbicar, onCaja, onAbrir }: {
     return api.cajas.filter((c) => ids.has(c.mueble_id));
   }, [api, letra]);
 
-  const { lista, parecido } = useMemo(() => {
-    const pasan = todos.filter((it) => (!mueble || it.lugares.some((l) => l.mueble === mueble)) && (!estado || it.est === estado) && (!tipo || it.p.tipo_bien === tipo));
-    const r = buscar(pasan, q, (it) => [...camposProducto(api, it.p).slice(0, 3), it.lugares.map((l) => l.corto).join(" ")]);
-    return { lista: q.trim() && orden === "nombre" ? r.lista : ordenar(r.lista, orden), parecido: r.parecido };
+  const { lista, parecido, contar } = useMemo(() => {
+    const r = buscar(todos, q, (it) => [...camposProducto(api, it.p).slice(0, 3), it.lugares.map((l) => l.corto).join(" ")]);
+    const cumple = { mueble: (it: ItemVitrina, v: string) => it.lugares.some((l) => l.mueble === v), estado: (it: ItemVitrina, v: string) => it.est === v, tipo: (it: ItemVitrina, v: string) => it.p.tipo_bien === v };
+    const puesto = { mueble, estado, tipo } as Record<keyof typeof cumple, string>;
+    const claves = Object.keys(cumple) as (keyof typeof cumple)[];
+    /** Cuántas cosas quedarían al elegir esa opción, contando la búsqueda y los demás filtros. */
+    const contar = (c: keyof typeof cumple, v: string) => r.lista.filter((it) => cumple[c](it, v) && claves.every((k) => k === c || !puesto[k] || cumple[k](it, puesto[k]))).length;
+    const pasan = r.lista.filter((it) => claves.every((k) => !puesto[k] || cumple[k](it, puesto[k])));
+    return { lista: q.trim() && orden === "nombre" ? pasan : ordenar(pasan, orden), parecido: r.parecido, contar };
   }, [api, todos, q, mueble, estado, tipo, orden]);
 
   const cuantas = todos.reduce((n, it) => n + it.aqui, 0);
@@ -125,20 +131,10 @@ export function VitrinaCuarto({ letra, nombre, onUbicar, onCaja, onAbrir }: {
 
       <div className="vit-filtros">
         <div className="campo-buscar"><Icono n="buscar" s={18} /><input type="search" placeholder={`Buscar en ${nombre}…`} value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Buscar en ${nombre}`} autoComplete="off" /></div>
-        <label className="vit-orden"><Icono n="filtro" s={16} />
-          <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar">
-            {(Object.keys(ORDEN) as Orden[]).map((k) => <option key={k} value={k}>{ORDEN[k]}</option>)}
-          </select>
-        </label>
-      </div>
-      {muebles.length > 1 && <div className="vit-chips-scroll"><Chips rotulo="Mueble" valor={mueble} onCambio={(v) => setMueble(mueble === v ? "" : v)} opciones={muebles.map((m) => ({ v: m.id, l: m.codigo ?? m.nombre ?? "Mueble", n: todos.filter((it) => it.lugares.some((l) => l.mueble === m.id)).length }))} /></div>}
-      <div className="vit-chips-scroll fila-chips">
-        <Chips rotulo="Estado" valor={estado} onCambio={(v) => setEstado(estado === v ? "" : v)} opciones={[
-          { v: "ok", l: "Hay", n: todos.filter((i) => i.est === "ok").length },
-          { v: "bajo", l: "Poco", n: todos.filter((i) => i.est === "bajo").length },
-          { v: "agotado", l: "Agotado", n: todos.filter((i) => i.est === "agotado").length, tono: "alerta" }]} />
-        <Chips rotulo="Clase" valor={tipo} onCambio={(v) => setTipo(tipo === v ? "" : v)} opciones={[
-          { v: "consumible", l: "Se gasta" }, { v: "reutilizable", l: "Se reutiliza" }, { v: "activo", l: "Equipos" }]} />
+        {muebles.length > 1 && <Filtro rotulo="Mueble" todas="Todos" valor={mueble} onCambio={setMueble} opciones={muebles.map((m) => ({ v: m.id, l: m.codigo ?? m.nombre ?? "Mueble", ayuda: m.codigo && m.nombre ? m.nombre : undefined, n: contar("mueble", m.id) }))} />}
+        <Filtro rotulo="Cuánto queda" todas="Todo" valor={estado} onCambio={setEstado} opciones={[{ v: "ok" as EstadoStock, l: "Bien", n: contar("estado", "ok") }, { v: "bajo", l: "Poco", n: contar("estado", "bajo") }, { v: "agotado", l: "Agotado", n: contar("estado", "agotado") }]} />
+        <Filtro rotulo="Clase" todas="Todas" valor={tipo} onCambio={setTipo} opciones={[{ v: "consumible" as TipoBien, l: "Se gasta", n: contar("tipo", "consumible") }, { v: "reutilizable", l: "Se reutiliza", n: contar("tipo", "reutilizable") }, { v: "activo", l: "Equipo con código", n: contar("tipo", "activo") }]} />
+        <Filtro rotulo="Ordenar" valor={orden} onCambio={(v) => { if (v) setOrden(v); }} opciones={(Object.keys(ORDEN) as Orden[]).map((k) => ({ v: k, l: ORDEN[k] }))} />
       </div>
 
       <Parecido q={q} hay={parecido} />

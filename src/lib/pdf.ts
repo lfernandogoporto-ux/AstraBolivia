@@ -210,7 +210,7 @@ class Maqueta {
     let bx = M;
     if (this.logo) { const alto = 13, ancho = (this.logo.ancho / this.logo.alto) * alto; d.addImage(this.logo.data, "PNG", M, y - 1, ancho, alto); bx = M + ancho + 3.5; }
     letra(d, C.orbita, 9, "bold"); d.setCharSpace(0.4); d.text("ASTRA BOLIVIA", bx, y + 4.5); d.setCharSpace(0);
-    letra(d, C.suave, 8.5); d.text("Maker Space · Academy · Rocket Lab · Observatorio", bx, y + 9.3);
+    letra(d, C.suave, 8.5); d.text("Academia · Laboratorio de Cohetes · Observatorio", bx, y + 9.3);
     derecha.forEach((t, i) => { letra(d, i ? C.suave : C.tinta, i ? 8.5 : 9, i ? "normal" : "bold"); d.text(limpio(t), W - M, y + 4.5 + i * 4.8, { align: "right" }); });
     this.y = y + 22;
   }

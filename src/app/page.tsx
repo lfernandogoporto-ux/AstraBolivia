@@ -149,7 +149,7 @@ export default function Presentacion() {
                 </dd>
               </div>
               <div>
-                <dt>áreas de ASTRA, de Academy al Observatorio</dt>
+                <dt>áreas de ASTRA, de la Academia al Observatorio</dt>
                 <dd>
                   <Contador valor={6} />
                 </dd>

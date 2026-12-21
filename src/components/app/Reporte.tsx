@@ -7,10 +7,14 @@ import type { Movimiento } from "@/lib/tipos";
 import { bs, fechaCorta, hoyISO, plural, diaDe } from "@/lib/util";
 import { Icono, IconoProducto } from "./iconos";
 import { Vacio } from "./ui";
+import { Filtro } from "./Filtro";
 import { pdfReporte } from "@/lib/pdf";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const TIPOS: Record<string, string> = { salida: "Salida", prestamo: "Préstamo", devolucion: "Devolución", entrada: "Entrada", baja: "Baja", ajuste: "Ajuste", traslado: "Traslado" };
+const nombreDeMes = (mes: string) => `${MESES[Number(mes.slice(5)) - 1]} de ${mes.slice(0, 4)}`;
+/** Este mes y los tres anteriores: es lo que se guarda de movimientos. */
+const ultimosMeses = (hoy: string) => Array.from({ length: 4 }, (_, i) => new Date(Date.UTC(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 1 - i, 1)).toISOString().slice(0, 7));
 const finDeMes = (mes: string) => { const [a, m] = mes.split("-").map(Number); return new Date(a!, m!, 0, 12).toISOString().slice(0, 10); };
 
 export function Reporte() {
@@ -19,7 +23,7 @@ export function Reporte() {
   const [armando, setArmando] = useState(false);
   const [error, setError] = useState("");
   const desde = `${mes}-01`, hasta = finDeMes(mes);
-  const nombreMes = `${MESES[Number(mes.slice(5)) - 1]} de ${mes.slice(0, 4)}`;
+  const nombreMes = nombreDeMes(mes);
 
   const r = useMemo(() => {
     const prodDe = (m: Movimiento) => {
@@ -98,7 +102,7 @@ export function Reporte() {
   return (
     <div className="pagina reporte">
       <div className="barra-filtros no-imprimir">
-        <label className="fila junto"><span className="rotulo">Mes</span><input type="month" value={mes} max={hoyISO().slice(0, 7)} onChange={(e) => e.target.value && setMes(e.target.value)} className="campo" style={{ width: 190 }} aria-label="Mes del reporte" /></label>
+        <Filtro rotulo="Mes" valor={mes} onCambio={(v) => { if (v) setMes(v); }} opciones={ultimosMeses(hoyISO()).map((m) => ({ v: m, l: nombreDeMes(m) }))} />
         <div className="fila junto">
           <button className="btn sec" onClick={() => window.print()}><Icono n="imprimir" s={18} />Imprimir</button>
           <button className="btn" onClick={bajarPdf} disabled={armando}><Icono n="descargar" s={18} />{armando ? "Armando PDF…" : "Descargar PDF"}</button>
