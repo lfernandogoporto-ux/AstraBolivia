@@ -19,15 +19,20 @@ async function pieza(url) {
   return r;
 }
 
+/** Las direcciones del código, estilos y letras que nombra una página. La carpeta cambia: en Vercel es /_next/static/immutable/… */
+const piezasDe = (html) => new Set([...html.matchAll(/(?:\/_next\/)?static\/[\w\-./~%]+?\.(?:js|css|woff2?)(?:\?[^"'\\\s)<>]*)?(?=["'\\\s)<>]|$)/g)].map((m) => new URL(m[0].replace(/^(?:\/_next\/)?/, "/_next/"), location.origin).href));
+
 /** Guarda una pantalla con todo lo que necesita para abrir sola: código, estilos y letras. */
 async function guardarPagina(ruta) {
   if (await buscar(PAGINAS, ruta)) return;
   const r = await fetch(ruta, { credentials: "same-origin", headers: { accept: "text/html" } });
   if (!r.ok || r.redirected || !(r.headers.get("content-type") || "").includes("text/html")) return; // sin sesión manda a entrar: no se guarda
   const html = await r.clone().text();
-  const piezas = new Set([...html.matchAll(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\\\s)<>]+/g)].map((m) => new URL(m[0].replace(/^(?:\/_next\/)?/, "/_next/"), location.origin).href));
+  const piezas = piezasDe(html);
+  if (!piezas.size) throw new Error(`${ruta}: no encontré sus piezas`); // guardada sin ellas abriría rota
   await Promise.all([...piezas].map(async (url) => {
     const p = await pieza(url);
+    if (!p.ok) throw new Error(`${url}: ${p.status}`);
     if (!url.split("?")[0].endsWith(".css")) return;
     const css = await p.clone().text();
     await Promise.all([...css.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)].map((m) => pieza(new URL(m[1], url).href)));
@@ -75,7 +80,7 @@ async function pagina(e, u) {
     red.catch(() => {});
     if (guardada) return guardada;
     // Se va a la dirección propia del aviso: mostrado en otra, la página se da cuenta de que no es la suya y falla.
-    return u.pathname !== SIN_CONEXION && (await buscar(PAGINAS, SIN_CONEXION)) ? Response.redirect(`${SIN_CONEXION}?de=${encodeURIComponent(u.pathname + u.search)}`, 302) : Response.error();
+    return u.pathname !== SIN_CONEXION && (await buscar(PAGINAS, SIN_CONEXION)) ? Response.redirect(`${location.origin}${SIN_CONEXION}?de=${encodeURIComponent(u.pathname + u.search)}`, 302) : Response.error();
   }
 }
 
