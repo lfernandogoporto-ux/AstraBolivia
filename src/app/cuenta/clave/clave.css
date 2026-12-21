@@ -17,3 +17,4 @@ body:has(.pag-clave) { background: #050b1f; }
 .clave-form button:disabled { opacity: 0.6; }
 .clave-form .clave-error { padding: 11px 14px; border-radius: 12px; background: rgba(224, 17, 95, 0.22); color: #ffb3cb; font-weight: 600; font-size: 15px; }
 .clave-volver { color: #9ec5ff; font-weight: 600; text-underline-offset: 3px; }
+.clave-form .clave-pista { font-size: 14.5px; }

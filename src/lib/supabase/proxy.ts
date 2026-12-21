@@ -44,5 +44,15 @@ export async function updateSession(request: NextRequest, extra: Record<string, 
     return NextResponse.redirect(url);
   }
 
+  // Quien entra con la clave temporal que le dio el administrador primero crea la suya.
+  if (data?.claims?.app_metadata?.clave_temporal && !esPublica(ruta) && ruta !== "/cuenta/clave") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/cuenta/clave";
+    url.search = "?primera=1";
+    const desvio = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => desvio.cookies.set(c)); // si la sesión se renovó, no se pierde en el desvío
+    return desvio;
+  }
+
   return response;
 }
