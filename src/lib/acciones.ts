@@ -128,6 +128,7 @@ export async function salir() {
   if (mios.length && navigator.onLine) { await vaciarCola(); mios = leerCola().filter(esMio); }
   if (mios.length && !window.confirm(`Tienes ${mios.length === 1 ? "1 movimiento que no se envió" : `${mios.length} movimientos que no se enviaron`}. Si sales ahora, se pierde${mios.length === 1 ? "" : "n"}. ¿Salir igual?`)) return;
   try { localStorage.removeItem("astra-copia"); guardarCola(leerCola().filter((p) => !esMio(p))); } catch { /* sin acceso */ }
+  await (await import("./push")).soltarPush();
   await sb().auth.signOut({ scope: "local" }); // solo en este aparato: en los demás sigue abierta
   // Recarga completa a propósito: así no queda nada del usuario anterior en memoria.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

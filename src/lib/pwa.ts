@@ -19,7 +19,7 @@ export const usePwa = () => useSyncExternalStore((f) => { oyentes.add(f); return
 
 export const instalada = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 // el iPad se presenta como Mac, pero con pantalla táctil
-const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+export const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 
 /** Se llama una vez al abrir cualquier página. */
 export function iniciarPwa() {
@@ -76,7 +76,7 @@ export function prepararSinConexion(rutas: string[]) {
 /** Notificación del sistema. En Android solo se puede desde el trabajador; en la computadora, de las dos formas. */
 export async function notificar(titulo: string, texto: string, id: string, url: string) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  const opciones = { body: texto, icon: "/icono-192.png", badge: "/icono-192.png", tag: id, data: { url } };
+  const opciones = { body: texto, icon: "/icono-192.png", badge: "/icono-aviso.png", tag: id, data: { url } };
   try {
     const r = await navigator.serviceWorker?.getRegistration();
     if (r?.active) await r.showNotification(titulo, opciones); else new Notification(titulo, opciones);
